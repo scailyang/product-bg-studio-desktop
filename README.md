@@ -50,6 +50,20 @@
 - **商品照片模式**：多层 Alpha 轮廓堆叠出与商品轮廓一致的立体厚度，避免「矩形立牌」穿帮。
 - **GLB 3D 模型模式**：导入 `.glb` / `.gltf` 后自动归一化尺寸并置于展台，支持 360° 旋转与 PBR 材质光影。
 
+## 下载安装（macOS · Apple Silicon）
+
+已提供打包好的桌面应用，前往 [GitHub Releases 最新版](https://github.com/scailyang/product-bg-studio-desktop/releases/latest) 下载：
+
+| 安装包 | 安装方式 |
+| --- | --- |
+| [Product-BG-Studio-1.0.0-arm64.dmg](https://github.com/scailyang/product-bg-studio-desktop/releases/download/v1.0.0/Product-BG-Studio-1.0.0-arm64.dmg) | 推荐：双击打开，将「商品图换背景」拖入「应用程序」 |
+| [Product-BG-Studio-1.0.0-arm64-mac.zip](https://github.com/scailyang/product-bg-studio-desktop/releases/download/v1.0.0/Product-BG-Studio-1.0.0-arm64-mac.zip) | 解压后将「商品图换背景」拖入「应用程序」 |
+
+- 适用 macOS Apple Silicon（M1 / M2 / M3 / M4），安装包约 220MB。
+- 未配置 Apple 开发者签名，首次打开若提示「无法验证开发者」，按住 Control 键点击图标 →「打开」即可。
+- 运行库与 ONNX Runtime WASM 已随包附带；首次使用「AI 智能抠图」需联网下载约 94MB 模型权重，之后离线可用，「纯色快抠」无需下载模型。
+- 不想安装桌面版？可直接用下方的纯网页版。
+
 ## 快速开始
 
 ### 方式一：纯网页版（推荐，零安装）
