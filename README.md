@@ -10,6 +10,10 @@
 
 ![单张精修 2D 平面](screenshots/2d-editor.jpg)
 
+**自由排版（LeaferJS）**：载入抠好的商品图后自由拖拽、缩放、旋转，叠加可编辑卖点文案与 Logo 并一键导出。
+
+![自由排版（LeaferJS）](screenshots/layout-editor.jpg)
+
 **3D 影棚**：渐变背景、立体厚度与按商品轮廓生成的真实阴影，可拖拽旋转视角。
 
 ![3D 影棚](screenshots/3d-studio.jpg)
