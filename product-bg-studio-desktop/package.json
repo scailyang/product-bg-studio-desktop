@@ -1,0 +1,41 @@
+{
+  "name": "product-bg-studio",
+  "productName": "商品图换背景",
+  "version": "1.0.0",
+  "description": "本地 AI 商品图抠图、换底色、改尺寸与批量导出工具",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "pack:mac": "electron-builder --mac --dir",
+    "dist:mac": "electron-builder --mac"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "leafer-editor": "2.3.5",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.local.productbgstudio",
+    "productName": "商品图换背景",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "target": ["dmg", "zip"],
+      "category": "public.app-category.graphics-design",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "商品图换背景"
+    }
+  }
+}

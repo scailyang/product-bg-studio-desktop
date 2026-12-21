@@ -1,0 +1,2748 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品图换背景 · 本地抠图工作台</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --line: #e5e7eb;
+    --text: #1f2329;
+    --sub: #6b7280;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --danger: #dc2626;
+    --ok: #059669;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    height: 56px;
+    flex: 0 0 56px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    padding: 0 18px;
+    gap: 12px;
+  }
+  .logo {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--accent); color: #fff;
+    display: grid; place-items: center;
+    font-weight: 600; font-size: 14px;
+  }
+  .brand { font-size: 15px; font-weight: 600; }
+  .brand-sub { font-size: 11px; color: var(--sub); margin-top: 1px; }
+  .spacer { flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--bg);
+    font-size: 12px; color: var(--sub);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #9ca3af; }
+  .dot.ok { background: var(--ok); }
+  .dot.busy { background: #f59e0b; }
+  .dot.err { background: var(--danger); }
+  .workspace { flex: 1; display: flex; min-height: 0; }
+  aside {
+    background: var(--panel);
+    overflow-y: auto;
+    flex: 0 0 auto;
+  }
+  .left { width: 250px; border-right: 1px solid var(--line); padding: 14px; }
+  .right { width: 296px; border-left: 1px solid var(--line); padding: 0 0 24px; }
+  .stage-wrap {
+    flex: 1; min-width: 0; display: flex; flex-direction: column;
+  }
+  .stage-bar {
+    height: 44px; flex: 0 0 44px; background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    overflow-x: auto;
+  }
+  .stage {
+    flex: 1; min-height: 0; display: flex;
+    padding: 22px; overflow: auto;
+    background-color: #eef0f4;
+    background-image:
+      linear-gradient(45deg, #e2e5eb 25%, transparent 25%),
+      linear-gradient(-45deg, #e2e5eb 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #e2e5eb 75%),
+      linear-gradient(-45deg, transparent 75%, #e2e5eb 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+  }
+  #previewCanvas {
+    margin: auto; flex: 0 0 auto;
+    background: transparent;
+    box-shadow: 0 2px 16px rgba(0,0,0,.10);
+    border: 1px solid rgba(0,0,0,.08);
+    touch-action: none;
+  }
+  .stage-foot {
+    height: 32px; flex: 0 0 32px; background: var(--panel);
+    border-top: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; font-size: 11px; color: var(--sub);
+  }
+  h3 {
+    font-size: 12px; font-weight: 600; color: var(--sub);
+    margin: 0 0 10px; letter-spacing: .02em;
+  }
+  .sec { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .sec:last-child { border-bottom: none; }
+  .drop {
+    border: 1.5px dashed #cbd5e1; border-radius: var(--radius);
+    padding: 18px 10px; text-align: center; cursor: pointer;
+    background: #fafbfc; transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop strong { display: block; font-size: 13px; font-weight: 600; }
+  .drop span { display: block; font-size: 11px; color: var(--sub); margin-top: 4px; }
+  .queue { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+  .item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px; border: 1px solid var(--line); border-radius: 8px;
+    cursor: pointer; background: #fff;
+  }
+  .item.active { border-color: var(--accent); background: var(--accent-soft); }
+  .item img { width: 36px; height: 36px; object-fit: cover; border-radius: 5px; background: #eee; flex: 0 0 auto; }
+  .item-meta { min-width: 0; flex: 1; }
+  .item-name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-status { font-size: 10px; color: var(--sub); margin-top: 2px; }
+  .item-del { border: none; background: none; color: var(--sub); cursor: pointer; font-size: 15px; padding: 0 2px; }
+  .item-del:hover { color: var(--danger); }
+  .seg { display: flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 8px; }
+  .seg button {
+    flex: 1; border: none; background: none; padding: 6px 4px;
+    border-radius: 6px; cursor: pointer; font-size: 12px; color: var(--sub);
+  }
+  .seg button.on { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  button.btn {
+    border: 1px solid var(--line); background: #fff; color: var(--text);
+    border-radius: 8px; padding: 7px 11px; cursor: pointer; font-size: 12px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  button.btn:hover { border-color: #cbd5e1; background: #f9fafb; }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+  button.btn.primary:hover { background: #1d4ed8; }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+  button.btn.sm { padding: 5px 9px; font-size: 11px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+  .row:last-child { margin-bottom: 0; }
+  .row label { font-size: 12px; color: var(--text); white-space: nowrap; }
+  .val { font-size: 11px; color: var(--sub); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+  .range-wrap { margin-bottom: 10px; }
+  .range-wrap:last-child { margin-bottom: 0; }
+  .range-head { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12px; }
+  .range-head span:last-child { color: var(--sub); font-size: 11px; font-variant-numeric: tabular-nums; }
+  input[type=number], select {
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px;
+    font-size: 12px; width: 100%; background: #fff; color: var(--text);
+  }
+  input[type=color] {
+    width: 34px; height: 28px; border: 1px solid var(--line);
+    border-radius: 6px; padding: 1px; background: #fff; cursor: pointer;
+  }
+  .swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 8px; }
+  .swatch { height: 22px; border-radius: 5px; border: 1px solid rgba(0,0,0,.12); cursor: pointer; padding: 0; }
+  .swatch.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .grad-presets { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 7px 6px; margin-top: 10px; }
+  .grad-item { border: none; background: none; padding: 0; cursor: pointer; text-align: center; }
+  .grad-bar { height: 26px; border-radius: 6px; border: 0.5px solid rgba(0,0,0,.12); }
+  .grad-item.on .grad-bar { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .grad-name { display: block; font-size: 10px; color: var(--sub); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    border: 1px solid var(--line); background: #fff; border-radius: 6px;
+    padding: 4px 7px; font-size: 11px; cursor: pointer; color: var(--sub);
+  }
+  .chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .hint { font-size: 11px; color: var(--sub); line-height: 1.55; margin: 8px 0 0; }
+  .progress { height: 5px; border-radius: 99px; background: #e5e7eb; overflow: hidden; margin-top: 8px; display: none; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .empty { color: var(--sub); text-align: center; padding: 30px 10px; font-size: 12px; line-height: 1.8; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #1f2329; color: #fff; padding: 9px 16px; border-radius: 8px;
+    font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+  .badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: var(--bg); color: var(--sub); }
+
+  /* batch view */
+  .view-seg button { padding: 6px 12px; }
+  .batch-view { flex: 1; display: flex; min-height: 0; }
+  .batch-side { width: 270px; border-right: 1px solid var(--line); background: var(--panel); padding: 14px; overflow-y: auto; flex: 0 0 auto; }
+  .batch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .batch-toolbar {
+    height: 56px; flex: 0 0 56px; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 18px; gap: 12px;
+  }
+  .batch-title { font-size: 14px; font-weight: 600; }
+  .batch-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+  .batch-grid {
+    flex: 1; overflow-y: auto; padding: 18px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px;
+    align-content: start; background: var(--bg);
+  }
+  .batch-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 1px 3px rgba(0,0,0,.03);
+  }
+  .batch-thumb {
+    height: 168px; background: #eef0f4; display: grid; place-items: center; overflow: hidden;
+    background-image: linear-gradient(45deg,#e2e5eb 25%,transparent 25%),linear-gradient(-45deg,#e2e5eb 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e2e5eb 75%),linear-gradient(-45deg,transparent 75%,#e2e5eb 75%);
+    background-size: 16px 16px; background-position: 0 0,0 8px,8px -8px,-8px 0;
+  }
+  .batch-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .batch-info { padding: 10px 12px 6px; }
+  .batch-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .batch-meta { font-size: 10px; color: var(--sub); margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .batch-status { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 99px; margin-top: 7px; background: var(--bg); color: var(--sub); }
+  .batch-status.ok { background: #ecfdf5; color: var(--ok); }
+  .batch-status.err { background: #fef2f2; color: var(--danger); }
+  .batch-status.busy { background: #fffbeb; color: #b45309; }
+  .batch-actions { display: flex; gap: 5px; padding: 8px 12px 11px; }
+  .batch-actions button {
+    flex: 1; border: 1px solid var(--line); background: #fff; color: var(--sub);
+    border-radius: 6px; padding: 4px 2px; font-size: 11px; cursor: pointer;
+  }
+  .batch-actions button:hover { border-color: var(--accent); color: var(--accent); }
+  .batch-actions button[data-act="del"]:hover { border-color: var(--danger); color: var(--danger); }
+  .check-row { display: flex; align-items: center; gap: 7px; margin-top: 12px; font-size: 12px; cursor: pointer; }
+  .check-row input { accent-color: var(--accent); }
+  .batch-stat { font-size: 11px; color: var(--sub); margin-top: 7px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">BG</div>
+  <div>
+    <div class="brand">商品图换背景</div>
+    <div class="brand-sub">本地 AI 抠图 · 换底色 · 自定义尺寸 · 批量导出</div>
+  </div>
+  <div class="seg view-seg" id="viewSeg" style="padding:2px;flex:0 0 auto;">
+    <button data-view="single" class="on">单张精修</button>
+    <button data-view="batch">批量处理</button>
+  </div>
+  <div class="spacer"></div>
+  <button class="pill" id="desktopCachePill" style="display:none;cursor:pointer;" title="打开模型缓存目录">桌面版 · 模型本地缓存</button>
+  <div class="pill"><span class="dot" id="modelDot"></span><span id="modelStatus">AI 模型未加载</span></div>
+  <button class="btn sm" id="loadModelBtn">加载 AI 模型</button>
+</header>
+
+<div class="workspace" id="workspace">
+  <aside class="left">
+    <h3>图片队列</h3>
+    <div class="drop" id="dropZone">
+      <strong>拖拽图片到这里</strong>
+      <span>或点击选择 · 支持多张 JPG / PNG / WebP</span>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+      <input type="file" id="folderInput" webkitdirectory multiple hidden>
+    </div>
+    <div class="queue" id="queue"></div>
+    <div style="display:flex;gap:6px;margin-top:10px;">
+      <button class="btn sm" id="processAllBtn" style="flex:1;">一键批量抠图</button>
+      <button class="btn sm" id="clearBtn">清空</button>
+    </div>
+    <button class="btn sm" id="desktopFolderBtn" style="display:none;width:100%;margin-top:6px;">导入整个文件夹…</button>
+
+    <div style="height:1px;background:var(--line);margin:16px 0;"></div>
+    <h3>抠图引擎</h3>
+    <div class="seg" id="engineSeg">
+      <button data-engine="ai" class="on">AI 智能抠图</button>
+      <button data-engine="color">纯色快抠</button>
+    </div>
+    <div class="progress" id="modelProgress"><div></div></div>
+    <div class="row" style="margin-top:10px;">
+      <label>模型源</label>
+      <select id="modelSource" style="width:138px;">
+        <option value="auto">自动（HF → 镜像）</option>
+        <option value="mirror">hf-mirror 镜像</option>
+        <option value="hf">Hugging Face 原站</option>
+      </select>
+    </div>
+    <div id="diagBox" style="display:none;margin-top:10px;padding:9px 10px;border:1px solid #fecaca;background:#fef2f2;border-radius:8px;font-size:11px;line-height:1.5;color:#991b1b;">
+      <div style="font-weight:600;margin-bottom:4px;">AI 模型加载失败 · 诊断信息</div>
+      <div id="diagText" style="word-break:break-all;max-height:120px;overflow:auto;"></div>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button class="btn sm" id="diagRetryBtn">重试加载</button>
+        <button class="btn sm" id="diagColorBtn">改用纯色快抠</button>
+      </div>
+    </div>
+    <p class="hint" id="engineHint">通用复杂背景首选。首次使用需下载约 94MB 模型并缓存到浏览器，之后离线可用。</p>
+    <div id="colorOpts" style="display:none;margin-top:12px;">
+      <div class="range-wrap">
+        <div class="range-head"><span>颜色容差</span><span id="tolVal">32</span></div>
+        <input type="range" id="tolerance" min="5" max="120" value="32">
+      </div>
+      <div class="row">
+        <span style="font-size:12px;">取样底色</span>
+        <span style="display:flex;align-items:center;gap:6px;">
+          <input type="color" id="sampleColor" value="#ffffff" disabled>
+          <button class="btn sm" id="resampleBtn">重新取样</button>
+        </span>
+      </div>
+      <p class="hint">从四角自动取样背景色，仅移除与边缘相连的同色区域，适合白底 / 纯色底商品图，无需下载模型。</p>
+    </div>
+  </aside>
+
+  <div class="stage-wrap">
+    <div class="stage-bar">
+      <div class="seg" id="modeSeg" style="padding:2px;flex:0 0 auto;">
+        <button data-mode="2d" class="on">2D 平面</button>
+        <button data-mode="layout">自由排版</button>
+        <button data-mode="3d">3D 影棚</button>
+      </div>
+      <button class="btn sm" id="compareBtn">按住看原图</button>
+      <button class="btn sm" id="brushBtn">画笔修补: 关</button>
+      <div id="brushOpts" style="display:none;align-items:center;gap:6px;">
+        <div class="seg" style="padding:2px;">
+          <button data-brush="keep" class="on">保留</button>
+          <button data-brush="erase">擦除</button>
+        </div>
+        <span style="font-size:11px;color:var(--sub);">大小</span>
+        <input type="range" id="brushSize" min="6" max="80" value="24" style="width:80px;">
+        <button class="btn sm" id="resetBrushBtn">清空修补</button>
+      </div>
+      <div class="spacer"></div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button class="btn sm" id="zoomOutBtn" title="缩小">−</button>
+        <span class="val" id="zoomVal" style="min-width:58px;text-align:center;">适应</span>
+        <button class="btn sm" id="zoomInBtn" title="放大">+</button>
+        <button class="btn sm" id="zoomFitBtn" title="双击图片也可适应窗口">适应窗口</button>
+      </div>
+      <button class="btn sm" id="reprocessBtn">重新抠图</button>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="previewCanvas" width="800" height="800" style="display:none;"></canvas>
+      <div id="layoutContainer" style="display:none;width:100%;height:100%;"></div>
+      <div class="empty" id="emptyTip">还没有图片<br>把商品图拖进来，或点击左侧上传区</div>
+    </div>
+    <div class="stage-foot">
+      <span id="footLeft">等待上传</span>
+      <span id="footRight">所有处理均在本机浏览器完成，图片不上传</span>
+    </div>
+  </div>
+
+  <aside class="right">
+    <div class="sec">
+      <h3>背景</h3>
+      <div class="seg" id="bgModeSeg" style="margin-bottom:12px;">
+        <button data-bg="color" class="on">纯色</button>
+        <button data-bg="gradient">渐变</button>
+        <button data-bg="transparent">透明底</button>
+      </div>
+      <div id="solidBg">
+        <div class="row">
+          <label>背景色</label>
+          <span style="display:flex;align-items:center;gap:7px;">
+            <input type="color" id="bgColor" value="#ffffff">
+            <span class="val" id="bgColorHex">#FFFFFF</span>
+          </span>
+        </div>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div id="gradientBg" style="display:none;">
+        <div class="row">
+          <label>起始 / 结束</label>
+          <span style="display:flex;gap:6px;">
+            <input type="color" id="gradA" value="#f8fafc">
+            <input type="color" id="gradB" value="#dbeafe">
+          </span>
+        </div>
+        <div class="grad-presets" id="gradPresets"></div>
+        <div class="range-wrap" style="margin-top:12px;">
+          <div class="range-head"><span>角度</span><span id="gradAngleVal">135°</span></div>
+          <input type="range" id="gradAngle" min="0" max="360" value="135">
+        </div>
+      </div>
+    </div>
+
+    <div class="sec" id="sectionLayout" style="display:none;">
+      <h3>自由排版（LeaferJS）</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <button class="btn sm" id="loadCutoutBtn">载入当前抠图</button>
+        <button class="btn sm" id="addImageBtn">上传图片 / Logo</button>
+        <button class="btn sm" id="addTextBtn">添加文案</button>
+        <button class="btn sm" id="clearLayersBtn">清空图层</button>
+      </div>
+      <input type="file" id="layoutImageInput" accept="image/*" multiple hidden>
+      <div style="height:1px;background:var(--line);margin:12px 0;"></div>
+      <h3>选中元素</h3>
+      <div id="layoutSelEmpty" class="hint" style="margin-top:0;">点击画布中的元素即可拖动、缩放、旋转；双击文字直接编辑。</div>
+      <div id="layoutSelProps" style="display:none;">
+        <div class="range-wrap">
+          <div class="range-head"><span>不透明度</span><span id="layOpacityVal">100%</span></div>
+          <input type="range" id="layOpacity" min="5" max="100" value="100">
+        </div>
+        <div class="range-wrap">
+          <div class="range-head"><span>旋转角度</span><span id="layRotationVal">0°</span></div>
+          <input type="range" id="layRotation" min="-180" max="180" value="0">
+        </div>
+        <div class="range-wrap" id="layTextProps" style="display:none;">
+          <div class="row"><label>文字内容</label></div>
+          <input type="text" id="layText" style="margin-bottom:8px;">
+          <div class="row"><label>字号 / 颜色</label><input type="color" id="layTextColor" value="#1f2329"></div>
+          <input type="range" id="layFontSize" min="14" max="160" value="48" style="margin-top:6px;">
+        </div>
+        <button class="btn sm" id="deleteLayerBtn" style="width:100%;margin-top:8px;">删除选中元素</button>
+      </div>
+      <p class="hint">画布尺寸与背景沿用上方设置；切换尺寸/背景会自动同步。滚轮缩放画布、按住空格拖动平移。</p>
+    </div>
+
+    <div class="sec" id="section3d" style="display:none;">
+      <h3>3D 影棚 · 光源与材质</h3>
+      <div class="seg" id="source3dSeg" style="margin-bottom:10px;">
+        <button data-src="photo" class="on">商品照片</button>
+        <button data-src="model">GLB 3D 模型</button>
+      </div>
+      <div id="glbOpts" style="display:none;margin-bottom:10px;">
+        <input type="file" id="glbInput" accept=".glb,.gltf" hidden>
+        <button class="btn sm" id="glbBtn" style="width:100%;">导入 GLB / glTF 模型…</button>
+        <p class="hint" id="glbStatus">有产品 3D 模型时可 360° 真实旋转，PBR 材质与光影完整保留。</p>
+      </div>
+      <div class="chips" id="lightPresets" style="margin-bottom:9px;">
+        <button class="chip on" data-light="softbox">柔光棚拍</button>
+        <button class="chip" data-light="side">侧光质感</button>
+        <button class="chip" data-light="warm">暖调电商</button>
+        <button class="chip" data-light="tech">冷调科技</button>
+      </div>
+      <div class="chips" id="pedestalChips" style="margin-bottom:9px;">
+        <button class="chip on" data-pedestal="cylinder">圆柱</button>
+        <button class="chip" data-pedestal="box">方台</button>
+        <button class="chip" data-pedestal="disc">圆盘</button>
+        <button class="chip" data-pedestal="none">无展台</button>
+      </div>
+      <div class="chips" id="pedestalMats" style="margin-bottom:10px;">
+        <button class="chip on" data-mat="matte">哑光</button>
+        <button class="chip" data-mat="satin">缎面</button>
+        <button class="chip" data-mat="acrylic">亚克力</button>
+        <button class="chip" data-mat="metal">金属</button>
+      </div>
+      <div class="row">
+        <label>底座颜色</label>
+        <input type="color" id="pedestalColor" value="#e5e7eb">
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>底座宽度 / 高度</span><span id="pedVal">1.6 / 0.28</span></div>
+        <div style="display:flex;gap:8px;">
+          <input type="range" id="pedW" min="80" max="260" value="160">
+          <input type="range" id="pedH" min="4" max="80" value="28">
+        </div>
+      </div>
+      <div class="range-wrap" id="thicknessWrap">
+        <div class="range-head"><span>产品立体厚度</span><span id="thicknessVal">0.10</span></div>
+        <input type="range" id="thickness" min="0" max="30" value="10">
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>灯光方向 / 强度</span><span id="lightVal">45° / 1.2</span></div>
+        <div style="display:flex;gap:8px;">
+          <input type="range" id="lightAngle" min="-90" max="90" value="45">
+          <input type="range" id="lightStrength" min="40" max="240" value="120">
+        </div>
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>轮廓阴影浓度</span><span id="shadow3dVal">35%</span></div>
+        <input type="range" id="shadow3d" min="0" max="80" value="35">
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>产品俯仰 / 转角</span><span id="tiltVal">0° / 0°</span></div>
+        <div style="display:flex;gap:8px;">
+          <input type="range" id="tiltX" min="-20" max="20" value="0">
+          <input type="range" id="tiltY" min="-25" max="25" value="0">
+        </div>
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>产品缩放 / 垂直位置</span><span id="prod3dVal">100% / 0</span></div>
+        <div style="display:flex;gap:8px;">
+          <input type="range" id="prodScale3d" min="50" max="140" value="100">
+          <input type="range" id="prodOffsetY3d" min="-60" max="60" value="0">
+        </div>
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>相机俯角 / 拉近</span><span id="camVal">16° / 100%</span></div>
+        <div style="display:flex;gap:8px;">
+          <input type="range" id="camElev" min="2" max="52" value="16">
+          <input type="range" id="camZoom" min="60" max="160" value="100">
+        </div>
+      </div>
+      <button class="btn sm" id="resetView3dBtn" style="width:100%;margin-top:4px;">重置视角</button>
+      <p class="hint">在预览图上按住拖拽可自由旋转，按住 Cmd/Ctrl 滚轮拉近拉远；无缝影棚自动套用上方背景色与渐变预设。</p>
+    </div>
+
+    <div class="sec">
+      <h3>画布尺寸</h3>
+      <div class="chips" id="sizePresets" style="margin-bottom:10px;"></div>
+      <div class="row">
+        <label>宽 × 高 (px)</label>
+        <span style="display:flex;gap:5px;width:150px;">
+          <input type="number" id="outW" min="64" max="3000" value="800">
+          <input type="number" id="outH" min="64" max="3000" value="800">
+        </span>
+      </div>
+      <div class="row">
+        <label>适配方式</label>
+        <select id="fitMode" style="width:150px;">
+          <option value="contain">完整放入 (留白)</option>
+          <option value="cover">铺满裁切</option>
+        </select>
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>主体缩放</span><span id="scaleVal">100%</span></div>
+        <input type="range" id="scale" min="40" max="140" value="100">
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>四周留白</span><span id="padVal">40 px</span></div>
+        <input type="range" id="padding" min="0" max="300" value="40">
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>水平 / 垂直偏移</span><span id="offsetVal">0, 0</span></div>
+        <div style="display:flex;gap:8px;">
+          <input type="range" id="offsetX" min="-400" max="400" value="0">
+          <input type="range" id="offsetY" min="-400" max="400" value="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>边缘微调</h3>
+      <div class="range-wrap">
+        <div class="range-head"><span>蒙版阈值</span><span id="thrVal">0.50</span></div>
+        <input type="range" id="threshold" min="10" max="90" value="50">
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>收缩 / 扩张</span><span id="morphVal">0 px</span></div>
+        <input type="range" id="morph" min="-3" max="3" value="0">
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>边缘羽化</span><span id="featherVal">1 px</span></div>
+        <input type="range" id="feather" min="0" max="6" value="1">
+      </div>
+      <div class="range-wrap">
+        <div class="range-head"><span>去白边 / 去色溢</span><span id="defringeVal">60%</span></div>
+        <input type="range" id="defringe" min="0" max="100" value="60">
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <label><input type="checkbox" id="shadowOn" style="vertical-align:-1px;"> 添加投影</label>
+        <span class="val" id="shadowVal">柔化 18</span>
+      </div>
+      <div id="shadowOpts" style="display:none;">
+        <div class="range-wrap">
+          <div class="range-head"><span>模糊 / 下移</span><span id="shadowParamVal">18 / 10</span></div>
+          <div style="display:flex;gap:8px;">
+            <input type="range" id="shadowBlur" min="2" max="60" value="18">
+            <input type="range" id="shadowY" min="0" max="60" value="10">
+          </div>
+        </div>
+        <div class="range-wrap">
+          <div class="range-head"><span>投影浓度</span><span id="shadowAlphaVal">25%</span></div>
+          <input type="range" id="shadowAlpha" min="5" max="70" value="25">
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>导出</h3>
+      <div class="row">
+        <label>格式</label>
+        <select id="format" style="width:150px;">
+          <option value="image/png">PNG (支持透明)</option>
+          <option value="image/jpeg">JPG (体积小)</option>
+          <option value="image/webp">WebP</option>
+        </select>
+      </div>
+      <div class="range-wrap" id="qualityWrap" style="display:none;">
+        <div class="range-head"><span>压缩质量</span><span id="qualityVal">92%</span></div>
+        <input type="range" id="quality" min="50" max="100" value="92">
+      </div>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-top:12px;">
+        <button class="btn primary" id="downloadBtn">下载当前图</button>
+        <button class="btn" id="zipBtn">批量导出并打包 ZIP</button>
+        <button class="btn" id="desktopExportBtn" style="display:none;">导出到指定文件夹…</button>
+      </div>
+      <p class="hint">JPG 不支持透明，透明区域会自动填白。批量导出按队列顺序套用同一套底色与尺寸。</p>
+    </div>
+  </aside>
+</div>
+
+
+<div class="batch-view" id="batchView" style="display:none;">
+  <aside class="batch-side">
+    <h3>批量上传</h3>
+    <div class="drop" id="batchDrop">
+      <strong>拖入一批商品图</strong>
+      <span>或点击选择 · 可一次多选</span>
+      <input type="file" id="batchFileInput" accept="image/*" multiple hidden>
+    </div>
+    <label class="check-row"><input type="checkbox" id="autoBatchChk" checked> 上传后自动依次抠图</label>
+    <div class="progress" id="batchProgress" style="display:block;"><div></div></div>
+    <div class="batch-stat" id="batchStat">暂无任务</div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-top:12px;">
+      <button class="btn primary" id="batchStartBtn">开始批量抠图</button>
+      <button class="btn" id="batchPauseBtn">暂停</button>
+      <button class="btn" id="batchRetryBtn">重试失败项</button>
+      <button class="btn" id="batchZipBtn">打包导出全部结果</button>
+      <button class="btn" id="batchClearBtn">清空列表</button>
+    </div>
+    <div style="height:1px;background:var(--line);margin:16px 0;"></div>
+    <h3>批量抠图引擎</h3>
+    <div class="seg" id="batchEngineSeg">
+      <button data-engine="ai" class="on">AI 智能抠图</button>
+      <button data-engine="color">纯色快抠</button>
+    </div>
+    <p class="hint">批量任务与单张精修共用队列、抠图引擎及右侧底色 / 尺寸设置。列表中点「精修」可回到单张视图做边缘微调。</p>
+  </aside>
+  <div class="batch-main">
+    <div class="batch-toolbar">
+      <div>
+        <div class="batch-title">批量任务列表</div>
+        <div class="batch-sub" id="batchSub">共 0 张</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <select id="batchFilter" style="width:130px;">
+          <option value="all">全部状态</option>
+          <option value="done">已完成</option>
+          <option value="pending">待处理</option>
+          <option value="failed">失败</option>
+        </select>
+        <button class="btn sm" id="batchRefreshBtn">刷新预览</button>
+      </div>
+    </div>
+    <div class="batch-grid" id="batchGrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/", "leafer-editor": "https://esm.sh/leafer-editor@2.3.5?bundle" } }
+</script>
+<script type="module">
+const $ = id => document.getElementById(id);
+window.addEventListener('error', e => { try { toast('页面错误：' + (e.message || '未知')); } catch (_) {} });
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const state = {
+  items: [],
+  activeId: null,
+  engine: 'ai',
+  bgMode: 'color',
+  brush: false,
+  brushMode: 'keep',
+  compare: false,
+  model: null,
+  processor: null,
+  modelDevice: null,
+  modelLoading: false,
+  currentPlacement: null,
+  rendering: false,
+  zoom: 'fit',
+  mode: '2d',
+  source3d: 'photo',
+  stage3d: null,
+  threeLoading: false,
+  layout: null,
+  layoutLoading: false,
+  view: 'single',
+  autoBatch: true
+};
+
+async function ensureLayout() {
+  if (state.layout) return true;
+  if (state.layoutLoading) return false;
+  state.layoutLoading = true;
+  try {
+    toast('正在加载 Leafer 排版引擎…');
+    const [w, h] = getOutputSize(activeItem() || { w: 800, h: 800 });
+    state.layout = await createLayoutEditor($('layoutContainer'), { width: w, height: h });
+    state.layout.setBackground(state.bgMode, $('bgColor').value, $('gradA').value, $('gradB').value, Number($('gradAngle').value));
+    state.layout.onSelectChange(syncLayoutSelection);
+    return true;
+  } catch (e) {
+    console.error(e);
+    toast('Leafer 引擎加载失败：' + (e.message || e));
+    return false;
+  } finally { state.layoutLoading = false; }
+}
+
+function syncLayoutSelection(list) {
+  const el = (list || [])[0];
+  $('layoutSelEmpty').style.display = el ? 'none' : 'block';
+  $('layoutSelProps').style.display = el ? 'block' : 'none';
+  if (!el) return;
+  $('layOpacity').value = Math.round((el.opacity ?? 1) * 100);
+  $('layOpacityVal').textContent = $('layOpacity').value + '%';
+  $('layRotation').value = Math.round(el.rotation || 0);
+  $('layRotationVal').textContent = $('layRotation').value + '°';
+  const isText = el.__kind === 'text';
+  $('layTextProps').style.display = isText ? 'block' : 'none';
+  if (isText) {
+    $('layText').value = el.text || '';
+    $('layFontSize').value = Math.round(el.fontSize || 48);
+    $('layTextColor').value = typeof el.fill === 'string' ? el.fill : '#1f2329';
+  }
+}
+
+function syncLayoutCanvas() {
+  if (!state.layout) return;
+  const it = activeItem() || { w: 800, h: 800 };
+  const [w, h] = getOutputSize(it);
+  state.layout.setSize(w, h);
+  state.layout.setBackground(state.bgMode, $('bgColor').value, $('gradA').value, $('gradB').value, Number($('gradAngle').value));
+}
+const MIN_ZOOM = 0.1, MAX_ZOOM = 3;
+
+async function ensureThree() {
+  if (state.stage3d) return true;
+  if (state.threeLoading) return false;
+  state.threeLoading = true;
+  try {
+    toast('正在初始化 3D 影棚…');
+    state.stage3d = await createStage3D();
+    toast('3D 影棚已就绪');
+    return true;
+  } catch (e) {
+    console.error(e);
+    toast('3D 引擎初始化失败：' + (e.message || e));
+    return false;
+  } finally { state.threeLoading = false; }
+}
+
+function stage3dOptions() {
+  return {
+    width: $('previewCanvas').width,
+    height: $('previewCanvas').height,
+    sourceMode: state.source3d,
+    pedestal: $('pedestalChips').querySelector('.chip.on')?.dataset.pedestal || 'cylinder',
+    pedestalMaterial: $('pedestalMats').querySelector('.chip.on')?.dataset.mat || 'matte',
+    pedestalColor: $('pedestalColor').value,
+    pedestalWidth: Number($('pedW').value) / 100,
+    pedestalHeight: Number($('pedH').value) / 100,
+    thickness: Number($('thickness').value) / 100,
+    lightPreset: $('lightPresets').querySelector('.chip.on')?.dataset.light || 'softbox',
+    lightAngle: Number($('lightAngle').value),
+    lightStrength: Number($('lightStrength').value) / 100,
+    shadowStrength: Number($('shadow3d').value) / 100,
+    tiltX: Number($('tiltX').value),
+    tiltY: Number($('tiltY').value),
+    productScale: Number($('prodScale3d').value) / 100,
+    offsetY: Number($('prodOffsetY3d').value) / 100,
+    bgMode: state.bgMode,
+    bgColor: $('bgColor').value,
+    gradA: $('gradA').value,
+    gradB: $('gradB').value
+  };
+}
+
+const PRESETS = [
+  { label: '淘宝主图 800', w: 800, h: 800 },
+  { label: '方形 1000', w: 1000, h: 1000 },
+  { label: '3:4 750×1000', w: 750, h: 1000 },
+  { label: '竖图 1080×1440', w: 1080, h: 1440 },
+  { label: '亚马逊 2000', w: 2000, h: 2000 },
+  { label: '原图尺寸', w: 0, h: 0 }
+];
+const SWATCHES = ['#ffffff','#f5f5f5','#f3f4f6','#fef3c7','#fee2e2','#fce7f3','#e0e7ff','#dcfce7',
+                  '#111827','#1e3a8a','#991b1b','#065f46','#f0fdf4','#fff7ed','#e5e7eb','#000000'];
+const GRADIENT_PRESETS = [
+  { name: '奶油蜜桃', a: '#FFECD2', b: '#FCB69F', angle: 135 },
+  { name: '樱花粉',   a: '#FBC2EB', b: '#A6C1EE', angle: 135 },
+  { name: '莫兰迪蓝', a: '#A1C4FD', b: '#C2E9FB', angle: 135 },
+  { name: '薄荷汽水', a: '#D4FC79', b: '#96E6A1', angle: 135 },
+  { name: '薰衣草',   a: '#E0C3FC', b: '#8EC5FC', angle: 135 },
+  { name: '珊瑚日落', a: '#FF7E5F', b: '#FEB47B', angle: 135 },
+  { name: '冰川蓝',   a: '#E0EAFC', b: '#CFDEF3', angle: 135 },
+  { name: '抹茶拿铁', a: '#E8F5E9', b: '#C8E6C9', angle: 135 },
+  { name: '香槟白',   a: '#FDFBFB', b: '#EBEDEE', angle: 135 },
+  { name: '晚霞紫',   a: '#667EEA', b: '#764BA2', angle: 135 },
+  { name: '极光青',   a: '#43E97B', b: '#38F9D7', angle: 135 },
+  { name: '蜜桃乌龙', a: '#FDCB82', b: '#F8A5A5', angle: 135 },
+  { name: '雾霾灰蓝', a: '#CBD5E1', b: '#94A3B8', angle: 135 },
+  { name: '蓝莓苏打', a: '#89F7FE', b: '#66A6FF', angle: 135 },
+  { name: '落日粉紫', a: '#FF9A9E', b: '#FECFEF', angle: 135 },
+  { name: '电光霓虹', a: '#FF0080', b: '#7928CA', angle: 135 }
+];
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function activeItem() { return state.items.find(i => i.id === state.activeId) || null; }
+function fmtTime(ms) { return ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s'; }
+
+function setModelStatus(text, kind = '') {
+  $('modelStatus').textContent = text;
+  $('modelDot').className = 'dot ' + kind;
+}
+
+function showProgress(p) {
+  const el = $('modelProgress');
+  el.style.display = p == null ? 'none' : 'block';
+  if (p != null) el.firstElementChild.style.width = clamp(Math.round(p), 0, 100) + '%';
+}
+
+function showDiag(lines) {
+  $('diagBox').style.display = 'block';
+  $('diagText').innerHTML = '';
+  for (const line of lines) {
+    const div = document.createElement('div');
+    div.textContent = line;
+    $('diagText').appendChild(div);
+  }
+}
+
+async function ensureModel() {
+  if (state.model) return true;
+  if (state.modelLoading) return false;
+  state.modelLoading = true;
+  $('loadModelBtn').disabled = true;
+  $('loadModelBtn').textContent = '加载中…';
+  $('diagBox').style.display = 'none';
+  const MODEL = 'studioludens/birefnet-lite-512';
+  const logs = [];
+  try {
+    setModelStatus('正在加载 Transformers.js…', 'busy');
+    let tf = null;
+    const urls = [
+      ...(window.desktop ? ['./vendor/transformers.min.js'] : []),
+      'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2',
+      'https://esm.sh/@huggingface/transformers@4.3.2',
+      'https://unpkg.com/@huggingface/transformers@4.3.2/dist/transformers.web.js'
+    ];
+    for (const url of urls) {
+      try {
+        const m = await import(url);
+        if (m.AutoModel && m.AutoProcessor && m.RawImage && m.env) { tf = m; logs.push('运行库已加载：' + url); break; }
+      } catch (err) { logs.push('CDN 不可用：' + url + ' → ' + (err.message || err)); }
+    }
+    if (!tf) throw new Error('所有 CDN 均不可用，请检查联网或代理。\n' + logs.join('\n'));
+    tf.env.allowLocalModels = false;
+    // 预览面板的沙箱 iframe 无 allow-same-origin，访问 window.caches 会抛 SecurityError
+    let cachesForbidden = false;
+    try { void window.caches; } catch (e) { cachesForbidden = true; logs.push('检测到受限沙箱，已关闭 Cache API'); }
+    if (cachesForbidden) {
+      tf.env.useBrowserCache = false;
+      tf.env.useWasmCache = false;
+      tf.env.useFS = false;
+      tf.env.useFSCache = false;
+      tf.env.useCustomCache = false;
+    }
+    tf.env.cacheKey = 'product-bg-studio-model-v1';
+    if (tf.env.backends?.onnx?.wasm) {
+      tf.env.backends.onnx.wasm.wasmPaths = window.desktop
+        ? location.origin + '/vendor/ort/'
+        : 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/';
+    }
+    const cb = p => {
+      if (p.status === 'progress' && p.total) showProgress(p.progress * 100);
+      else if (p.status === 'done') showProgress(100);
+    };
+    const src = $('modelSource').value;
+    const hosts = src === 'mirror' ? ['https://hf-mirror.com']
+                : src === 'hf' ? ['https://huggingface.co']
+                : ['https://huggingface.co', 'https://hf-mirror.com'];
+    let model = null, processor = null, device = null, usedHost = null;
+    for (const host of hosts) {
+      tf.env.remoteHost = host;
+      tf.env.remotePathTemplate = '{model}/resolve/{revision}/';
+      for (const dev of ['webgpu', 'wasm']) {
+        try {
+          setModelStatus('加载中（' + (host.includes('mirror') ? '镜像 · ' : 'HF · ') + (dev === 'webgpu' ? 'WebGPU' : 'WASM') + '）…', 'busy');
+          showProgress(0);
+          model = await tf.AutoModel.from_pretrained(MODEL, { dtype: 'fp16', device: dev, progress_callback: cb });
+          device = dev; usedHost = host;
+          logs.push('成功：' + host + ' / ' + dev);
+          break;
+        } catch (e) {
+          const msg = (e.message || String(e)).slice(0, 180);
+          logs.push('失败：' + host + ' / ' + dev + ' → ' + msg);
+          console.warn('模型加载失败：' + host + ' / ' + dev, e);
+          showProgress(0);
+        }
+      }
+      if (model) break;
+    }
+    if (!model) throw new Error('模型源均加载失败。\n' + logs.join('\n'));
+    state.model = model;
+    state.processor = processor;
+    state.modelDevice = device;
+    state.TF = tf;
+    showProgress(null);
+    setModelStatus(device === 'webgpu' ? 'AI 模型就绪 · WebGPU' : 'AI 模型就绪 · WASM', 'ok');
+    $('loadModelBtn').textContent = '模型已加载';
+    toast('AI 模型加载完成（' + (device === 'webgpu' ? 'GPU 加速' : 'CPU 兼容') + '）');
+    return true;
+  } catch (e) {
+    console.error(e);
+    showProgress(null);
+    setModelStatus('AI 模型加载失败', 'err');
+    $('loadModelBtn').disabled = false;
+    $('loadModelBtn').textContent = '重试加载模型';
+    showDiag([String(e.message || e)]);
+    toast('AI 模型加载失败，左侧可查看诊断信息或切「纯色快抠」');
+    return false;
+  } finally {
+    state.modelLoading = false;
+  }
+}
+
+async function addFiles(fileList) {
+  const files = [...fileList].filter(f => f.type.startsWith('image/'));
+  if (!files.length) { toast('请选择图片文件'); return; }
+  for (const file of files) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await loadImage(url);
+      let w = img.naturalWidth, h = img.naturalHeight;
+      let source = img;
+      if (Math.max(w, h) > 2400) {
+        const s = 2400 / Math.max(w, h);
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * s); c.height = Math.round(h * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        source = await loadImage(c.toDataURL('image/png'));
+        w = source.naturalWidth; h = source.naturalHeight;
+        toast(file.name + ' 超过 2400px，已等比缩小以保流畅');
+      }
+      const item = {
+        id: Math.random().toString(36).slice(2),
+        name: file.name,
+        url,
+        img: source,
+        w, h,
+        baseAlpha: null,
+        finalAlpha: null,
+        manualKeep: new Uint8Array(w * h),
+        manualRemove: new Uint8Array(w * h),
+        sampleColor: null,
+        status: '待抠图',
+        elapsed: null
+      };
+      item.sampleColor = sampleCorners(item);
+      state.items.push(item);
+      if (!state.activeId) state.activeId = item.id;
+    } catch (e) {
+      console.error(e);
+      toast('无法读取：' + file.name);
+    }
+  }
+  renderQueue(); updateBatchUI();
+  if (state.autoBatch) {
+    await runBatchMatte();
+  } else if (activeItem()) {
+    const it = activeItem();
+    if (!it.baseAlpha) await processItem(it);
+    else render();
+  }
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = reject;
+    im.src = src;
+  });
+}
+
+async function processItem(item) {
+  if (item.processing) return;
+  item.processing = true;
+  item.status = '抠图中…';
+  item.finalAlpha = null;
+  renderQueue(); updateBatchUI();
+  const t0 = performance.now();
+  try {
+    if (state.engine === 'ai') {
+      if (!await ensureModel()) { item.status = '需加载模型'; renderQueue(); return; }
+      item.baseAlpha = await aiMatte(item);
+    } else {
+      item.baseAlpha = await colorMatte(item);
+    }
+    item.elapsed = performance.now() - t0;
+    item.status = '已完成';
+    computeFinalAlpha(item);
+    if (state.activeId === item.id) render();
+    if (state.view === 'batch') renderBatchGrid();
+  } catch (e) {
+    console.error(e);
+    item.status = '失败：' + (e.message || '未知错误').slice(0, 120);
+    toast(item.name + ' 抠图失败：' + (e.message || e));
+  } finally {
+    item.processing = false;
+    renderQueue(); updateBatchUI();
+    if (state.view === 'batch') renderBatchGrid();
+  }
+}
+
+function canvasPreprocess(item, tf) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(item.img, 0, 0, 512, 512);
+  const src = ctx.getImageData(0, 0, 512, 512).data;
+  const out = new Float32Array(3 * 512 * 512);
+  const mean = [0.485, 0.456, 0.406], std = [0.229, 0.224, 0.225];
+  for (let i = 0; i < 512 * 512; i++) {
+    for (let ch = 0; ch < 3; ch++) {
+      out[ch * 512 * 512 + i] = (src[i * 4 + ch] / 255 - mean[ch]) / std[ch];
+    }
+  }
+  return new tf.Tensor('float32', out, [1, 3, 512, 512]);
+}
+
+async function aiMatte(item) {
+  const tf = state.TF;
+  const pixel_values = canvasPreprocess(item, tf);
+  const res = await state.model({ input_image: pixel_values });
+  const n = 512 * 512;
+  let tensor = null;
+  if (res && res.data && res.data.length >= n) tensor = res;
+  else if (res && typeof res === 'object') {
+    tensor = res.logits || Object.values(res).find(v => v && v.data && v.data.length >= n);
+  }
+  if (!tensor) {
+    throw new Error('模型输出中未找到 logits 张量，实际返回键：' +
+      (res && typeof res === 'object' ? Object.keys(res).join(', ') : String(res)));
+  }
+  const data = tensor.data;
+  const small = document.createElement('canvas');
+  small.width = 512; small.height = 512;
+  const sctx = small.getContext('2d');
+  const idata = sctx.createImageData(512, 512);
+  const offset = data.length - n;
+  for (let i = 0; i < n; i++) {
+    const v = 1 / (1 + Math.exp(-data[offset + i]));
+    const b = clamp(Math.round(v * 255), 0, 255);
+    idata.data[i * 4] = idata.data[i * 4 + 1] = idata.data[i * 4 + 2] = b;
+    idata.data[i * 4 + 3] = 255;
+  }
+  sctx.putImageData(idata, 0, 0);
+  const big = document.createElement('canvas');
+  big.width = item.w; big.height = item.h;
+  const bctx = big.getContext('2d');
+  bctx.imageSmoothingEnabled = true;
+  bctx.imageSmoothingQuality = 'high';
+  bctx.drawImage(small, 0, 0, item.w, item.h);
+  const out = bctx.getImageData(0, 0, item.w, item.h).data;
+  const alpha = new Float32Array(item.w * item.h);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = out[i * 4] / 255;
+  return alpha;
+}
+
+function sampleCorners(item) {
+  const c = document.createElement('canvas');
+  c.width = item.w; c.height = item.h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(item.img, 0, 0);
+  const d = ctx.getImageData(0, 0, item.w, item.h).data;
+  const pts = [[2,2],[item.w-3,2],[2,item.h-3],[item.w-3,item.h-3],
+               [Math.floor(item.w/2),1],[Math.floor(item.w/2),item.h-2]];
+  let r=0, g=0, b=0;
+  for (const [x,y] of pts) {
+    const i = (clamp(y,0,item.h-1) * item.w + clamp(x,0,item.w-1)) * 4;
+    r += d[i]; g += d[i+1]; b += d[i+2];
+  }
+  return [r/pts.length, g/pts.length, b/pts.length];
+}
+
+async function colorMatte(item) {
+  const c = document.createElement('canvas');
+  c.width = item.w; c.height = item.h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(item.img, 0, 0);
+  const d = ctx.getImageData(0, 0, item.w, item.h).data;
+  const bg = sampleCorners(item);
+  item.sampleColor = bg;
+  $('sampleColor').value = rgbHex(bg);
+  const tol = Number($('tolerance').value);
+  const w = item.w, h = item.h, n = w * h;
+  const dist = new Float32Array(n);
+  const low = tol * 0.45, high = tol * 1.35;
+  for (let i = 0; i < n; i++) {
+    const dr = d[i*4] - bg[0], dg = d[i*4+1] - bg[1], db = d[i*4+2] - bg[2];
+    dist[i] = Math.sqrt(dr*dr*0.30 + dg*dg*0.59 + db*db*0.11);
+  }
+  const visited = new Uint8Array(n);
+  const queue = new Int32Array(n);
+  let head = 0, tail = 0;
+  const push = idx => {
+    if (!visited[idx] && dist[idx] < high) { visited[idx] = 1; queue[tail++] = idx; }
+  };
+  for (let x = 0; x < w; x++) { push(x); push((h-1)*w + x); }
+  for (let y = 0; y < h; y++) { push(y*w); push(y*w + w - 1); }
+  while (head < tail) {
+    const idx = queue[head++];
+    const x = idx % w;
+    if (x > 0) push(idx - 1);
+    if (x < w - 1) push(idx + 1);
+    if (idx >= w) push(idx - w);
+    if (idx < n - w) push(idx + w);
+  }
+  const alpha = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!visited[i]) { alpha[i] = 1; continue; }
+    const t = clamp((dist[i] - low) / Math.max(1, high - low), 0, 1);
+    alpha[i] = t * t * (3 - 2 * t);
+  }
+  return alpha;
+}
+
+function smoothstep(e0, e1, x) {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function morph1D(src, w, h, radius, horizontal, isMax) {
+  const dst = new Float32Array(src.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let val = isMax ? 0 : 1;
+      const cx = horizontal ? x : y;
+      const len = horizontal ? w : h;
+      const base = horizontal ? y * w : x;
+      const step = horizontal ? 1 : w;
+      const lo = Math.max(0, cx - radius), hi = Math.min(len - 1, cx + radius);
+      for (let k = lo; k <= hi; k++) {
+        const v = src[base + k * step];
+        if (isMax ? v > val : v < val) val = v;
+      }
+      dst[base + cx * step] = val;
+    }
+  }
+  return dst;
+}
+
+function boxBlur1D(src, w, h, radius, horizontal) {
+  const dst = new Float32Array(src.length);
+  const win = radius * 2 + 1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      const cx = horizontal ? x : y;
+      const len = horizontal ? w : h;
+      const base = horizontal ? y * w : x;
+      const step = horizontal ? 1 : w;
+      const lo = Math.max(0, cx - radius), hi = Math.min(len - 1, cx + radius);
+      for (let k = lo; k <= hi; k++) sum += src[base + k * step];
+      dst[base + cx * step] = sum / (Math.min(len, hi - lo + 1));
+    }
+  }
+  return dst;
+}
+
+function computeFinalAlpha(item) {
+  if (!item.baseAlpha) return;
+  const { w, h } = item;
+  const n = w * h;
+  let a = new Float32Array(item.baseAlpha);
+  const thr = Number($('threshold').value) / 100;
+  const lo = thr - 0.15, hi = thr + 0.15;
+  for (let i = 0; i < n; i++) a[i] = smoothstep(lo, hi, a[i]);
+  const morph = Number($('morph').value);
+  if (morph !== 0) {
+    const r = Math.abs(morph), isMax = morph > 0;
+    a = morph1D(a, w, h, r, true, isMax);
+    a = morph1D(a, w, h, r, false, isMax);
+  }
+  const feather = Number($('feather').value);
+  if (feather > 0) {
+    for (let pass = 0; pass < 2; pass++) {
+      a = boxBlur1D(a, w, h, feather, true);
+      a = boxBlur1D(a, w, h, feather, false);
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const keep = item.manualKeep[i] / 255;
+    const rem = item.manualRemove[i] / 255;
+    let v = Math.max(a[i], keep);
+    v = Math.min(v, 1 - rem);
+    a[i] = clamp(v, 0, 1);
+  }
+  item.finalAlpha = a;
+}
+
+function computePlacement(item, outW, outH) {
+  const pad = Number($('padding').value);
+  const availW = Math.max(10, outW - pad * 2);
+  const availH = Math.max(10, outH - pad * 2);
+  const mode = $('fitMode').value;
+  const fit = mode === 'cover' ? Math.max(availW / item.w, availH / item.h)
+                               : Math.min(availW / item.w, availH / item.h);
+  const scale = fit * (Number($('scale').value) / 100);
+  const dw = item.w * scale, dh = item.h * scale;
+  return {
+    x: (outW - dw) / 2 + Number($('offsetX').value),
+    y: (outH - dh) / 2 + Number($('offsetY').value),
+    w: dw, h: dh, scale
+  };
+}
+
+function rgbHex(c) {
+  return '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+function hexRgb(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+
+function makeCutout(item) {
+  const { w, h } = item;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(item.img, 0, 0);
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const a = item.finalAlpha;
+  const strength = Number($('defringe').value) / 100;
+  const bg = item.sampleColor || (state.engine === 'color' ? sampleCorners(item) : null);
+  if (strength > 0 && bg) {
+    for (let i = 0; i < a.length; i++) {
+      const av = a[i];
+      if (av > 0.02 && av < 0.98) {
+        const k = clamp(Math.max(av, 0.12), 0, 1);
+        for (let ch = 0; ch < 3; ch++) {
+          const raw = (d[i*4+ch] - (1 - av) * bg[ch]) / k;
+          d[i*4+ch] = clamp(raw * strength + d[i*4+ch] * (1 - strength), 0, 255);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < a.length; i++) d[i*4+3] = Math.round(a[i] * 255);
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+function renderToCanvas(item, target, forExport = false) {
+  const outW = target.width, outH = target.height;
+  const ctx = target.getContext('2d');
+  ctx.clearRect(0, 0, outW, outH);
+  const mode = state.bgMode;
+  if (mode === 'color') {
+    ctx.fillStyle = $('bgColor').value;
+    ctx.fillRect(0, 0, outW, outH);
+  } else if (mode === 'gradient') {
+    const ang = Number($('gradAngle').value) * Math.PI / 180;
+    const cx = outW / 2, cy = outH / 2;
+    const len = (Math.abs(Math.cos(ang)) * outW + Math.abs(Math.sin(ang)) * outH) / 2;
+    const g = ctx.createLinearGradient(cx - Math.cos(ang)*len, cy - Math.sin(ang)*len,
+                                       cx + Math.cos(ang)*len, cy + Math.sin(ang)*len);
+    g.addColorStop(0, $('gradA').value);
+    g.addColorStop(1, $('gradB').value);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, outW, outH);
+  }
+  if (!item.finalAlpha) return;
+  const cutout = makeCutout(item);
+  if (state.mode === '3d') {
+    if (!state.stage3d) { ensureThree(); return; }
+    const opts = stage3dOptions();
+    opts.width = outW; opts.height = outH;
+    const glCanvas = state.stage3d.render(cutout, opts);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(glCanvas, 0, 0, outW, outH);
+    return;
+  }
+  const p = computePlacement(item, outW, outH);
+  if (!forExport) state.currentPlacement = p;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  if ($('shadowOn').checked) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,' + (Number($('shadowAlpha').value) / 100) + ')';
+    ctx.shadowBlur = Number($('shadowBlur').value);
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = Number($('shadowY').value);
+    ctx.drawImage(cutout, p.x, p.y, p.w, p.h);
+    ctx.restore();
+  } else {
+    ctx.drawImage(cutout, p.x, p.y, p.w, p.h);
+  }
+}
+
+function getOutputSize(item) {
+  const preset = PRESETS.find(p => p.w === Number($('outW').value) && p.h === Number($('outH').value));
+  if (preset && preset.w === 0) return [item.w, item.h];
+  return [clamp(Number($('outW').value) || 800, 64, 3000), clamp(Number($('outH').value) || 800, 64, 3000)];
+}
+
+function currentFitScale(canvas) {
+  const stage = $('stage');
+  const availW = Math.max(80, stage.clientWidth - 44);
+  const availH = Math.max(80, stage.clientHeight - 44);
+  return Math.min(availW / canvas.width, availH / canvas.height, 1);
+}
+
+function updateDisplaySize() {
+  const canvas = $('previewCanvas');
+  if (canvas.style.display === 'none') return;
+  const fit = currentFitScale(canvas);
+  const scale = state.zoom === 'fit' ? fit : clamp(state.zoom, MIN_ZOOM, MAX_ZOOM);
+  canvas.style.width = Math.max(60, Math.round(canvas.width * scale)) + 'px';
+  canvas.style.height = Math.max(60, Math.round(canvas.height * scale)) + 'px';
+  $('zoomVal').textContent = state.zoom === 'fit'
+    ? '适应 ' + Math.round(fit * 100) + '%'
+    : Math.round(scale * 100) + '%';
+}
+
+function zoomBy(factor) {
+  const canvas = $('previewCanvas');
+  if (canvas.style.display === 'none') return;
+  const cur = state.zoom === 'fit' ? currentFitScale(canvas) : state.zoom;
+  state.zoom = clamp(cur * factor, MIN_ZOOM, MAX_ZOOM);
+  updateDisplaySize();
+}
+
+function render() {
+  const item = activeItem();
+  const canvas = $('previewCanvas');
+  if (state.mode === 'layout') {
+    canvas.style.display = 'none';
+    $('emptyTip').style.display = 'none';
+    $('layoutContainer').style.display = 'block';
+    syncLayoutCanvas();
+    $('footLeft').textContent = '自由排版画布 · 输出 ' + (item ? getOutputSize(item).join('×') : '800×800') +
+      ' · 拖拽移动 / 控制点缩放旋转';
+    return;
+  }
+  $('layoutContainer').style.display = 'none';
+  if (!item) {
+    canvas.style.display = 'none';
+    $('emptyTip').style.display = 'block';
+    $('footLeft').textContent = '等待上传';
+    return;
+  }
+  canvas.style.display = 'block';
+  $('emptyTip').style.display = 'none';
+  if (state.rendering) return;
+  state.rendering = true;
+  requestAnimationFrame(() => {
+    try {
+      const [w, h] = getOutputSize(item);
+      canvas.width = w; canvas.height = h;
+      if (state.compare) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        const p = computePlacement(item, w, h);
+        ctx.drawImage(item.img, p.x, p.y, p.w, p.h);
+      } else {
+        renderToCanvas(item, canvas);
+      }
+      $('footLeft').textContent = item.name + ' · 原图 ' + item.w + '×' + item.h +
+        ' → 输出 ' + w + '×' + h + (item.elapsed ? ' · 抠图 ' + fmtTime(item.elapsed) : '');
+      updateDisplaySize();
+    } finally { state.rendering = false; }
+  });
+}
+
+function renderQueue() {
+  const q = $('queue');
+  q.innerHTML = '';
+  for (const item of state.items) {
+    const el = document.createElement('div');
+    el.className = 'item' + (item.id === state.activeId ? ' active' : '');
+    el.innerHTML = '<img src="' + item.url + '"><div class="item-meta"><div class="item-name"></div>' +
+                   '<div class="item-status"></div></div><button class="item-del" title="移除">×</button>';
+    el.querySelector('.item-name').textContent = item.name;
+    el.querySelector('.item-status').textContent = item.status;
+    el.onclick = async () => {
+      state.activeId = item.id;
+      renderQueue();
+      if (!item.baseAlpha) await processItem(item);
+      else render();
+    };
+    el.querySelector('.item-del').onclick = e => {
+      e.stopPropagation();
+      URL.revokeObjectURL(item.url);
+      state.items = state.items.filter(i => i.id !== item.id);
+      if (state.activeId === item.id) state.activeId = state.items[0]?.id || null;
+      renderQueue(); render();
+    };
+    q.appendChild(el);
+  }
+  $('processAllBtn').disabled = !state.items.length;
+  $('clearBtn').disabled = !state.items.length;
+  $('downloadBtn').disabled = !state.items.length;
+  $('zipBtn').disabled = !state.items.length;
+  updateBatchUI();
+}
+
+async function exportBlob(item, format, quality) {
+  if (state.mode === 'layout') {
+    if (!state.layout) await ensureLayout();
+    return state.layout.exportBlob(format, quality);
+  }
+  if (state.mode === '3d' && !state.stage3d) await ensureThree();
+  const [w, h] = getOutputSize(item);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  let ctx = c.getContext('2d');
+  if (format === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+  renderToCanvas(item, c, true);
+  return new Promise(resolve => c.toBlob(resolve, format, quality));
+}
+
+function triggerDownload(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+function baseName(name) { return name.replace(/\.[^.]+$/, ''); }
+function extOf(format) { return format === 'image/png' ? 'png' : format === 'image/jpeg' ? 'jpg' : 'webp'; }
+
+const crcTable = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(files) {
+  const enc = new TextEncoder();
+  const now = new Date();
+  const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+  const dosDate = (((now.getFullYear() - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+  const locals = [], centrals = [];
+  let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name);
+    const data = f.data;
+    const crc = crc32(data);
+    const lh = new Uint8Array(30 + name.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, name.length, true);
+    lv.setUint16(28, 0, true);
+    lh.set(name, 30);
+    locals.push(lh, data);
+    const ch = new Uint8Array(46 + name.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint32(42, off, true);
+    ch.set(name, 46);
+    centrals.push(ch);
+    off += lh.length + data.length;
+  }
+  const cdSize = centrals.reduce((s, a) => s + a.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, off, true);
+  return new Blob([...locals, ...centrals, end], { type: 'application/zip' });
+}
+
+function paintBrush(item, sx, sy, radiusSource) {
+  const { w, h } = item;
+  const cx = Math.round(sx), cy = Math.round(sy);
+  const r = Math.max(1, Math.round(radiusSource));
+  const target = state.brushMode === 'keep' ? item.manualKeep : item.manualRemove;
+  const other = state.brushMode === 'keep' ? item.manualRemove : item.manualKeep;
+  const r2 = r * r;
+  for (let y = Math.max(0, cy - r); y <= Math.min(h - 1, cy + r); y++) {
+    for (let x = Math.max(0, cx - r); x <= Math.min(w - 1, cx + r); x++) {
+      const d2 = (x - sx) * (x - sx) + (y - sy) * (y - sy);
+      if (d2 > r2) continue;
+      const strength = Math.round(255 * (1 - Math.sqrt(d2 / r2) * 0.35));
+      const i = y * w + x;
+      if (strength > target[i]) target[i] = strength;
+      other[i] = 0;
+    }
+  }
+  computeFinalAlpha(item);
+  render();
+}
+
+function bindRange(id, valId, fmt) {
+  const el = $(id);
+  const upd = () => { $(valId).textContent = fmt(Number(el.value)); render(); };
+  el.addEventListener('input', upd);
+  upd();
+}
+
+function dataUrlToFile(dataUrl, name) {
+  const [head, b64] = dataUrl.split(',');
+  const m = head.match(/data:([^;]+)/);
+  const mime = m ? m[1] : 'image/png';
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new File([arr], name, { type: mime });
+}
+
+async function addDesktopPaths(paths) {
+  if (!window.desktop || !paths || !paths.length) return;
+  const files = [];
+  for (const p of paths) {
+    try {
+      if (await window.desktop.isDirectory(p)) {
+        const list = await window.desktop.listFolderImages(p);
+        for (const entry of list) {
+          const r = await window.desktop.readImage(entry.path);
+          files.push(dataUrlToFile(r.dataUrl, r.name));
+        }
+      } else {
+        const r = await window.desktop.readImage(p);
+        files.push(dataUrlToFile(r.dataUrl, r.name));
+      }
+    } catch (e) { console.error(e); toast('读取失败：' + p); }
+  }
+  if (files.length) await addFiles(files);
+}
+
+
+const batch = { running: false, paused: false, gen: 0 };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function setView(v) {
+  state.view = v;
+  if (v === 'batch') {
+    state.mode = '2d';
+    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === '2d'));
+    $('section3d').style.display = 'none';
+    $('sectionLayout').style.display = 'none';
+  }
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  $('workspace').style.display = v === 'single' ? 'flex' : 'none';
+  $('batchView').style.display = v === 'batch' ? 'flex' : 'none';
+  if (v === 'batch') { updateBatchUI(); renderBatchGrid(); }
+  else render();
+}
+
+function batchStats() {
+  const total = state.items.length;
+  const done = state.items.filter(i => !!i.finalAlpha).length;
+  const failed = state.items.filter(i => (i.status || '').startsWith('失败') || i.status === '需加载模型').length;
+  const processing = state.items.filter(i => i.processing).length;
+  return { total, done, failed, processing, pending: Math.max(0, total - done - failed) };
+}
+
+function batchThumbKey() {
+  return [
+    state.bgMode, $('bgColor').value, $('gradA').value, $('gradB').value, $('gradAngle').value,
+    $('outW').value, $('outH').value, $('fitMode').value, $('scale').value, $('padding').value,
+    $('offsetX').value, $('offsetY').value, $('threshold').value, $('morph').value,
+    $('feather').value, $('defringe').value, $('shadowOn').checked, $('shadowBlur').value,
+    $('shadowY').value, $('shadowAlpha').value
+  ].join('|');
+}
+
+function makeBatchThumb(item) {
+  const key = batchThumbKey();
+  if (item.thumbKey === key && item.thumbUrl) return item.thumbUrl;
+  if (!item.finalAlpha) return item.url;
+  const oldMode = state.mode;
+  try {
+    state.mode = '2d';
+    const [w, h] = getOutputSize(item);
+    const full = document.createElement('canvas');
+    full.width = w; full.height = h;
+    renderToCanvas(item, full, true);
+    const s = Math.min(1, 220 / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s));
+    c.height = Math.max(1, Math.round(h * s));
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(full, 0, 0, c.width, c.height);
+    item.thumbUrl = c.toDataURL('image/jpeg', 0.82);
+    item.thumbKey = key;
+    return item.thumbUrl;
+  } catch (e) {
+    return item.url;
+  } finally { state.mode = oldMode; }
+}
+
+function statusKind(item) {
+  if (item.processing || (item.status || '').includes('抠图中')) return 'busy';
+  if ((item.status || '').startsWith('失败') || item.status === '需加载模型') return 'err';
+  if (item.finalAlpha) return 'ok';
+  return 'wait';
+}
+
+function batchStatusText(item) {
+  if (item.processing) return '抠图中…';
+  if (item.finalAlpha) return '已完成' + (item.elapsed ? ' · ' + fmtTime(item.elapsed) : '');
+  return item.status || '待处理';
+}
+
+function updateBatchUI() {
+  const s = batchStats();
+  const pct = s.total ? Math.round(s.done / s.total * 100) : 0;
+  $('batchProgress').firstElementChild.style.width = pct + '%';
+  $('batchStat').textContent = s.total
+    ? '完成 ' + s.done + ' / ' + s.total + ' · 待处理 ' + s.pending +
+      (s.failed ? ' · 失败 ' + s.failed : '') + (batch.running ? ' · 运行中' : (batch.paused ? ' · 已暂停' : ' · 空闲'))
+    : '暂无任务';
+  $('batchSub').textContent = '共 ' + s.total + ' 张 · 已完成 ' + s.done +
+    (s.failed ? ' · 失败 ' + s.failed : '') + (batch.running ? ' · 自动处理中' : '');
+  $('batchStartBtn').disabled = !s.total || batch.running;
+  $('batchStartBtn').textContent = batch.running ? '正在批量抠图…' : (s.pending || s.failed ? '开始批量抠图' : '全部重新抠图');
+  $('batchPauseBtn').disabled = !batch.running;
+  $('batchPauseBtn').textContent = batch.paused ? '继续' : '暂停';
+  $('batchRetryBtn').disabled = !s.failed;
+  $('batchZipBtn').disabled = !s.done;
+  $('batchClearBtn').disabled = !s.total;
+  $('autoBatchChk').checked = state.autoBatch;
+  document.querySelectorAll('#batchEngineSeg button').forEach(b => b.classList.toggle('on', b.dataset.engine === state.engine));
+}
+
+function renderBatchGrid() {
+  const g = $('batchGrid');
+  g.innerHTML = '';
+  const filter = $('batchFilter').value;
+  let list = state.items;
+  if (filter === 'done') list = list.filter(i => !!i.finalAlpha);
+  else if (filter === 'failed') list = list.filter(i => statusKind(i) === 'err');
+  else if (filter === 'pending') list = list.filter(i => !i.finalAlpha && statusKind(i) !== 'err');
+  if (!list.length) {
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.style.gridColumn = '1 / -1';
+    e.textContent = state.items.length ? '当前筛选下没有图片' : '还没有图片，拖入一批商品图即可自动依次抠图';
+    g.appendChild(e);
+    return;
+  }
+  for (const item of list) {
+    const kind = statusKind(item);
+    const card = document.createElement('div');
+    card.className = 'batch-card';
+    card.dataset.id = item.id;
+    card.innerHTML =
+      '<div class="batch-thumb"><img alt=""></div>' +
+      '<div class="batch-info"><div class="batch-name"></div><div class="batch-meta"></div><div class="batch-status"></div></div>' +
+      '<div class="batch-actions">' +
+        '<button data-act="edit">精修</button>' +
+        '<button data-act="retry">重抠</button>' +
+        '<button data-act="dl">下载</button>' +
+        '<button data-act="del">移除</button>' +
+      '</div>';
+    card.querySelector('img').src = makeBatchThumb(item);
+    card.querySelector('.batch-name').textContent = item.name;
+    card.querySelector('.batch-name').title = item.name;
+    card.querySelector('.batch-meta').textContent = item.w + '×' + item.h;
+    const st = card.querySelector('.batch-status');
+    st.className = 'batch-status ' + kind;
+    st.textContent = batchStatusText(item);
+    card.querySelector('[data-act="dl"]').disabled = !item.finalAlpha;
+    g.appendChild(card);
+  }
+}
+
+async function runBatchMatte({ force = false, onlyFailed = false } = {}) {
+  if (batch.running) {
+    batch.paused = false;
+    if (force || onlyFailed) { batch.gen++; batch.running = false; }
+    else { updateBatchUI(); return; }
+  }
+  const gen = ++batch.gen;
+  batch.running = true; batch.paused = false;
+  updateBatchUI(); renderQueue();
+  if (state.view === 'batch') renderBatchGrid();
+  let stoppedByModel = false;
+  try {
+    for (let idx = 0; idx < state.items.length; idx++) {
+      if (gen !== batch.gen) break;
+      while (batch.paused && gen === batch.gen) await sleep(120);
+      if (gen !== batch.gen) break;
+      const it = state.items[idx];
+      if (it.processing) continue;
+      const failed = (it.status || '').startsWith('失败');
+      if (!force && !onlyFailed && it.finalAlpha && !failed) continue;
+      if (onlyFailed && !failed) continue;
+      it.baseAlpha = null; it.finalAlpha = null;
+      await processItem(it);
+      if (state.engine === 'ai' && !state.model && it.status === '需加载模型') {
+        stoppedByModel = true;
+        break;
+      }
+      updateBatchUI(); renderQueue();
+      if (state.view === 'batch') renderBatchGrid();
+    }
+  } finally {
+    if (gen === batch.gen) batch.running = false;
+    updateBatchUI(); renderQueue();
+    if (state.view === 'batch') renderBatchGrid();
+    if (!stoppedByModel) {
+      const s = batchStats();
+      if (s.total) toast('批量抠图结束：完成 ' + s.done + '/' + s.total + (s.failed ? '，失败 ' + s.failed : ''));
+    } else toast('AI 模型未就绪，已暂停批量任务；可切换「纯色快抠」或重试加载模型');
+  }
+}
+
+async function ensureAllProcessed() {
+  if (batch.running) {
+    batch.paused = false;
+    let guard = 0;
+    while (batch.running && guard++ < 1000) await sleep(100);
+  } else if (batchStats().pending || batchStats().failed) {
+    await runBatchMatte();
+  }
+}
+
+function setEngine(engine) {
+  state.engine = engine;
+  document.querySelectorAll('#engineSeg button, #batchEngineSeg button').forEach(x => x.classList.toggle('on', x.dataset.engine === engine));
+  $('colorOpts').style.display = engine === 'color' ? 'block' : 'none';
+  $('engineHint').textContent = engine === 'ai'
+    ? '通用复杂背景首选。首次使用需下载约 94MB 模型并缓存到浏览器，之后离线可用。'
+    : '从四角自动取样背景色，仅移除与边缘相连的同色区域，适合白底 / 纯色底商品图，无需下载模型。';
+}
+
+function init() {
+  for (const c of SWATCHES) {
+    const b = document.createElement('button');
+    b.className = 'swatch';
+    b.style.background = c;
+    b.onclick = () => {
+      $('bgColor').value = c;
+      $('bgColorHex').textContent = c.toUpperCase();
+      document.querySelectorAll('.swatch').forEach(s => s.classList.remove('on'));
+      b.classList.add('on');
+      render();
+    };
+    if (c === '#ffffff') b.classList.add('on');
+    $('swatches').appendChild(b);
+  }
+  for (const p of GRADIENT_PRESETS) {
+    const b = document.createElement('button');
+    b.className = 'grad-item';
+    b.title = p.name + '：' + p.a + ' → ' + p.b;
+    b.innerHTML = '<span class="grad-bar" style="background:linear-gradient(' + p.angle + 'deg,' + p.a + ',' + p.b + ');"></span><span class="grad-name"></span>';
+    b.querySelector('.grad-name').textContent = p.name;
+    b.onclick = () => {
+      $('gradA').value = p.a;
+      $('gradB').value = p.b;
+      $('gradAngle').value = p.angle;
+      $('gradAngleVal').textContent = p.angle + '°';
+      document.querySelectorAll('#gradPresets .grad-item').forEach(x => x.classList.toggle('on', x === b));
+      render();
+    };
+    $('gradPresets').appendChild(b);
+  }
+  for (const p of PRESETS) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (p.w === 800 ? ' on' : '');
+    b.textContent = p.label;
+    b.onclick = () => {
+      if (p.w === 0) {
+        const it = activeItem();
+        $('outW').value = it ? it.w : 800;
+        $('outH').value = it ? it.h : 800;
+      } else { $('outW').value = p.w; $('outH').value = p.h; }
+      document.querySelectorAll('#sizePresets .chip').forEach(c => c.classList.remove('on'));
+      b.classList.add('on');
+      render();
+    };
+    $('sizePresets').appendChild(b);
+  }
+
+  const drop = $('dropZone'), fi = $('fileInput');
+  drop.onclick = () => fi.click();
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); };
+  fi.onchange = () => { addFiles(fi.files); fi.value = ''; };
+  $('stage').ondragover = e => e.preventDefault();
+  $('stage').ondrop = e => { e.preventDefault(); addFiles(e.dataTransfer.files); };
+
+  $('loadModelBtn').onclick = ensureModel;
+  $('diagRetryBtn').onclick = ensureModel;
+  $('diagColorBtn').onclick = () => $('engineSeg').querySelector('[data-engine="color"]').click();
+
+  $('engineSeg').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    setEngine(b.dataset.engine);
+    if (state.engine === 'ai' && !state.model) await ensureModel();
+    for (const it of state.items) { it.baseAlpha = null; it.finalAlpha = null; it.status = '待抠图'; }
+    renderQueue(); updateBatchUI();
+    if (state.autoBatch) await runBatchMatte({ force: true });
+    else if (activeItem()) await processItem(activeItem());
+  };
+  $('tolerance').oninput = () => { $('tolVal').textContent = $('tolerance').value; };
+  $('tolerance').onchange = async () => {
+    for (const it of state.items) { it.baseAlpha = null; it.finalAlpha = null; it.status = '待抠图'; }
+    renderQueue();
+    if (activeItem()) await processItem(activeItem());
+  };
+  $('resampleBtn').onclick = async () => {
+    const it = activeItem(); if (!it) return;
+    if (state.engine === 'color') await processItem(it);
+  };
+
+  $('bgModeSeg').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.bgMode = b.dataset.bg;
+    document.querySelectorAll('#bgModeSeg button').forEach(x => x.classList.toggle('on', x === b));
+    $('solidBg').style.display = state.bgMode === 'color' ? 'block' : 'none';
+    $('gradientBg').style.display = state.bgMode === 'gradient' ? 'block' : 'none';
+    render();
+  };
+  $('bgColor').oninput = () => { $('bgColorHex').textContent = $('bgColor').value.toUpperCase(); render(); };
+  const clearGradPreset = () => document.querySelectorAll('#gradPresets .grad-item').forEach(x => x.classList.remove('on'));
+  $('gradA').oninput = () => { clearGradPreset(); render(); };
+  $('gradB').oninput = () => { clearGradPreset(); render(); };
+  bindRange('gradAngle', 'gradAngleVal', v => v + '°');
+  $('gradAngle').addEventListener('input', clearGradPreset);
+  bindRange('offsetX', 'offsetVal', () => $('offsetX').value + ', ' + $('offsetY').value);
+  bindRange('offsetY', 'offsetVal', () => $('offsetX').value + ', ' + $('offsetY').value);
+  $('outW').oninput = render; $('outH').oninput = render;
+  $('fitMode').onchange = render;
+  bindRange('scale', 'scaleVal', v => v + '%');
+  bindRange('padding', 'padVal', v => v + ' px');
+  $('threshold').oninput = () => {
+    $('thrVal').textContent = (Number($('threshold').value) / 100).toFixed(2);
+    const it = activeItem(); if (it) computeFinalAlpha(it);
+    render();
+  };
+  $('morph').oninput = () => {
+    const v = Number($('morph').value);
+    $('morphVal').textContent = (v > 0 ? '+' : '') + v + ' px';
+    const it = activeItem(); if (it) computeFinalAlpha(it);
+    render();
+  };
+  bindRange('feather', 'featherVal', v => v + ' px');
+  $('feather').oninput = () => {
+    $('featherVal').textContent = $('feather').value + ' px';
+    const it = activeItem(); if (it) computeFinalAlpha(it);
+    render();
+  };
+  bindRange('defringe', 'defringeVal', v => v + '%');
+  $('shadowOn').onchange = () => {
+    $('shadowOpts').style.display = $('shadowOn').checked ? 'block' : 'none';
+    render();
+  };
+  bindRange('shadowBlur', 'shadowParamVal', () => $('shadowBlur').value + ' / ' + $('shadowY').value);
+  bindRange('shadowY', 'shadowParamVal', () => $('shadowBlur').value + ' / ' + $('shadowY').value);
+  bindRange('shadowAlpha', 'shadowAlphaVal', v => v + '%');
+  $('format').onchange = () => { $('qualityWrap').style.display = $('format').value === 'image/png' ? 'none' : 'block'; };
+  bindRange('quality', 'qualityVal', v => v + '%');
+
+  $('compareBtn').onpointerdown = () => { state.compare = true; render(); };
+  window.addEventListener('pointerup', () => { if (state.compare) { state.compare = false; render(); } });
+
+  $('brushBtn').onclick = () => {
+    state.brush = !state.brush;
+    $('brushBtn').textContent = '画笔修补: ' + (state.brush ? '开' : '关');
+    $('brushOpts').style.display = state.brush ? 'flex' : 'none';
+    $('previewCanvas').style.cursor = state.brush ? 'crosshair' : 'default';
+  };
+  $('brushOpts').onclick = e => {
+    const b = e.target.closest('[data-brush]'); if (!b) return;
+    state.brushMode = b.dataset.brush;
+    document.querySelectorAll('#brushOpts [data-brush]').forEach(x => x.classList.toggle('on', x === b));
+  };
+  $('resetBrushBtn').onclick = () => {
+    const it = activeItem(); if (!it) return;
+    it.manualKeep.fill(0); it.manualRemove.fill(0);
+    computeFinalAlpha(it); render();
+  };
+  const cv = $('previewCanvas');
+  let drawing = false;
+  const toSource = e => {
+    const it = activeItem(), p = state.currentPlacement;
+    if (!it || !p) return null;
+    const r = cv.getBoundingClientRect();
+    const cx = (e.clientX - r.left) * (cv.width / r.width);
+    const cy = (e.clientY - r.top) * (cv.height / r.height);
+    return { sx: (cx - p.x) / p.scale, sy: (cy - p.y) / p.scale };
+  };
+  cv.addEventListener('pointerdown', e => {
+    if (!state.brush) return;
+    const it = activeItem(), pt = toSource(e);
+    if (!it || !pt || !it.finalAlpha) return;
+    drawing = true; cv.setPointerCapture(e.pointerId);
+    paintBrush(it, pt.sx, pt.sy, Number($('brushSize').value) / 2 / state.currentPlacement.scale);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drawing) return;
+    const it = activeItem(), pt = toSource(e);
+    if (!it || !pt) return;
+    state.pendingPaint = { it, sx: pt.sx, sy: pt.sy, r: Number($('brushSize').value) / 2 / state.currentPlacement.scale };
+    if (state.paintFrame) return;
+    state.paintFrame = requestAnimationFrame(() => {
+      const p = state.pendingPaint;
+      state.paintFrame = null; state.pendingPaint = null;
+      if (p) paintBrush(p.it, p.sx, p.sy, p.r);
+    });
+  });
+  cv.addEventListener('pointerup', () => { drawing = false; });
+  cv.addEventListener('pointercancel', () => { drawing = false; });
+
+  $('zoomInBtn').onclick = () => zoomBy(1.25);
+  $('zoomOutBtn').onclick = () => zoomBy(0.8);
+  $('zoomFitBtn').onclick = () => { state.zoom = 'fit'; updateDisplaySize(); };
+  $('previewCanvas').ondblclick = () => { state.zoom = 'fit'; updateDisplaySize(); };
+  $('stage').addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      if (state.mode === '3d' && state.stage3d) {
+        const z = clamp(state.stage3d.getView().zoom * (e.deltaY < 0 ? 0.92 : 1.08), 0.6, 1.8);
+        state.stage3d.setZoom(z);
+        $('camZoom').value = Math.round(z * 100);
+        $('camVal').textContent = $('camElev').value + '° / ' + $('camZoom').value + '%';
+        render();
+      } else zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15);
+    }
+  }, { passive: false });
+  if (window.ResizeObserver) new ResizeObserver(() => updateDisplaySize()).observe($('stage'));
+  window.addEventListener('resize', updateDisplaySize);
+
+  $('modeSeg').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.mode = b.dataset.mode;
+    document.querySelectorAll('#modeSeg button').forEach(x => x.classList.toggle('on', x === b));
+    $('section3d').style.display = state.mode === '3d' ? 'block' : 'none';
+    $('sectionLayout').style.display = state.mode === 'layout' ? 'block' : 'none';
+    const zoomGroup = $('zoomInBtn').parentElement;
+    zoomGroup.style.display = state.mode === 'layout' ? 'none' : 'flex';
+    state.brush = false;
+    $('brushBtn').textContent = '画笔修补: 关';
+    $('brushOpts').style.display = 'none';
+    $('previewCanvas').style.cursor = state.mode === '3d' ? 'grab' : 'default';
+    if (state.mode === '3d') await ensureThree();
+    if (state.mode === 'layout') {
+      if (await ensureLayout() && state.layout.app.tree.children.length <= 1) {
+        await loadCurrentCutoutToLayout();
+      }
+    }
+    render();
+  };
+
+  async function loadCurrentCutoutToLayout() {
+    const it = activeItem();
+    if (!it || !state.layout) { toast('请先上传图片并完成抠图'); return; }
+    if (!it.finalAlpha) await processItem(it);
+    if (!it.finalAlpha) return;
+    const cutout = makeCutout(it);
+    state.layout.addImage(cutout.toDataURL('image/png'), it.name, 0.66);
+    toast('已载入抠图：' + it.name);
+  }
+  $('loadCutoutBtn').onclick = loadCurrentCutoutToLayout;
+  $('addImageBtn').onclick = () => $('layoutImageInput').click();
+  $('layoutImageInput').onchange = () => {
+    const files = [...$('layoutImageInput').files];
+    (async () => {
+      for (const f of files) {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = reject;
+          r.readAsDataURL(f);
+        });
+        state.layout.addImage(dataUrl, f.name, 0.42);
+      }
+    })();
+    $('layoutImageInput').value = '';
+  };
+  $('addTextBtn').onclick = () => state.layout?.addText('输入卖点文案');
+  $('clearLayersBtn').onclick = () => {
+    state.layout?.clearLayers();
+    syncLayoutSelection([]);
+  };
+  $('deleteLayerBtn').onclick = () => { state.layout?.deleteSelected(); syncLayoutSelection([]); };
+  $('layOpacity').oninput = () => {
+    $('layOpacityVal').textContent = $('layOpacity').value + '%';
+    state.layout?.updateSelected({ opacity: Number($('layOpacity').value) / 100 });
+  };
+  $('layRotation').oninput = () => {
+    $('layRotationVal').textContent = $('layRotation').value + '°';
+    state.layout?.updateSelected({ rotation: Number($('layRotation').value) });
+  };
+  $('layText').oninput = () => state.layout?.updateSelected({ text: $('layText').value });
+  $('layFontSize').oninput = () => state.layout?.updateSelected({ fontSize: Number($('layFontSize').value) });
+  $('layTextColor').oninput = () => state.layout?.updateSelected({ fill: $('layTextColor').value });
+  $('source3dSeg').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.source3d = b.dataset.src;
+    document.querySelectorAll('#source3dSeg button').forEach(x => x.classList.toggle('on', x === b));
+    $('glbOpts').style.display = state.source3d === 'model' ? 'block' : 'none';
+    $('thicknessWrap').style.display = state.source3d === 'photo' ? 'block' : 'none';
+    render();
+  };
+  $('glbBtn').onclick = () => $('glbInput').click();
+  $('glbInput').onchange = async () => {
+    const file = $('glbInput').files[0];
+    if (!file || !state.stage3d) return;
+    try {
+      toast('正在解析 3D 模型…');
+      await state.stage3d.loadGLB(file);
+      state.source3d = 'model';
+      document.querySelectorAll('#source3dSeg button').forEach(x => x.classList.toggle('on', x.dataset.src === 'model'));
+      $('glbOpts').style.display = 'block';
+      $('thicknessWrap').style.display = 'none';
+      $('glbStatus').textContent = '已载入：' + file.name + '（可 360° 拖拽旋转）';
+      state.stage3d.setView(0, 16);
+      $('camElev').value = 16;
+      toast('3D 模型已载入');
+      render();
+    } catch (err) { console.error(err); toast('模型解析失败：' + (err.message || err)); }
+    $('glbInput').value = '';
+  };
+  for (const [id, key] of [['lightPresets', 'light'], ['pedestalChips', 'pedestal'], ['pedestalMats', 'mat']]) {
+    $(id).onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      document.querySelectorAll('#' + id + ' .chip').forEach(x => x.classList.toggle('on', x === b));
+      render();
+    };
+  }
+  $('pedestalColor').oninput = render;
+  const pedUpd = () => {
+    $('pedVal').textContent = (Number($('pedW').value) / 100).toFixed(2) + ' / ' + (Number($('pedH').value) / 100).toFixed(2);
+    render();
+  };
+  $('pedW').oninput = pedUpd;
+  $('pedH').oninput = pedUpd;
+  $('thickness').oninput = () => { $('thicknessVal').textContent = (Number($('thickness').value) / 100).toFixed(2); render(); };
+  const lightUpd = () => {
+    $('lightVal').textContent = $('lightAngle').value + '° / ' + (Number($('lightStrength').value) / 100).toFixed(1);
+    render();
+  };
+  $('lightAngle').oninput = lightUpd;
+  $('lightStrength').oninput = lightUpd;
+  $('shadow3d').oninput = () => { $('shadow3dVal').textContent = $('shadow3d').value + '%'; render(); };
+  const tiltUpd = () => { $('tiltVal').textContent = $('tiltX').value + '° / ' + $('tiltY').value + '°'; render(); };
+  $('tiltX').oninput = tiltUpd;
+  $('tiltY').oninput = tiltUpd;
+  const prod3dUpd = () => { $('prod3dVal').textContent = $('prodScale3d').value + '% / ' + $('prodOffsetY3d').value; render(); };
+  $('prodScale3d').oninput = prod3dUpd;
+  $('prodOffsetY3d').oninput = prod3dUpd;
+  const camUpd = () => {
+    if (!state.stage3d) return;
+    state.stage3d.setView(state.stage3d.getView().azimuth, Number($('camElev').value));
+    state.stage3d.setZoom(Number($('camZoom').value) / 100);
+    $('camVal').textContent = $('camElev').value + '° / ' + $('camZoom').value + '%';
+    render();
+  };
+  $('camElev').oninput = camUpd;
+  $('camZoom').oninput = camUpd;
+  $('resetView3dBtn').onclick = () => {
+    if (!state.stage3d) return;
+    state.stage3d.setView(0, 16);
+    state.stage3d.setZoom(1);
+    $('camElev').value = 16; $('camZoom').value = 100;
+    $('camVal').textContent = '16° / 100%';
+    render();
+  };
+  let orbitStart = null;
+  cv.addEventListener('pointerdown', e => {
+    if (state.mode !== '3d' || !state.stage3d) return;
+    orbitStart = { x: e.clientX, y: e.clientY };
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!orbitStart || !state.stage3d) return;
+    const dx = e.clientX - orbitStart.x, dy = e.clientY - orbitStart.y;
+    orbitStart = { x: e.clientX, y: e.clientY };
+    const v = state.stage3d.orbitBy(dx, dy, state.source3d === 'model');
+    $('camElev').value = Math.round(v.elevation);
+    $('camVal').textContent = Math.round(v.elevation) + '° / ' + $('camZoom').value + '%';
+    render();
+  });
+  cv.addEventListener('pointerup', () => { orbitStart = null; });
+  cv.addEventListener('pointercancel', () => { orbitStart = null; });
+
+  $('reprocessBtn').onclick = async () => { const it = activeItem(); if (it) await processItem(it); };
+  $('processAllBtn').onclick = () => runBatchMatte({ force: false });
+  $('clearBtn').onclick = () => {
+    state.items.forEach(i => URL.revokeObjectURL(i.url));
+    state.items = []; state.activeId = null;
+    renderQueue(); render();
+  };
+  $('downloadBtn').onclick = async () => {
+    const it = activeItem(); if (!it) return;
+    const fmt = $('format').value;
+    const blob = await exportBlob(it, fmt, Number($('quality').value) / 100);
+    triggerDownload(blob, baseName(it.name) + '_bg.' + extOf(fmt));
+  };
+  $('zipBtn').onclick = async () => {
+    if (!state.items.length) return;
+    await ensureAllProcessed();
+    const btn = $('zipBtn');
+    btn.disabled = true; btn.textContent = '正在打包…';
+    try {
+      const fmt = $('format').value, q = Number($('quality').value) / 100;
+      const list = state.mode === 'layout' ? [state.items[0]] : state.items;
+      const files = [];
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        if (state.mode !== 'layout' && !it.baseAlpha) await processItem(it);
+        btn.textContent = '正在导出 ' + (i + 1) + '/' + list.length;
+        const blob = await exportBlob(it, fmt, q);
+        files.push({ name: baseName(it.name) + '_bg.' + extOf(fmt), data: new Uint8Array(await blob.arrayBuffer()) });
+      }
+      triggerDownload(makeZip(files), '商品图换背景_' + files.length + '张.zip');
+      toast('已打包 ' + files.length + ' 张图片');
+    } catch (e) {
+      console.error(e); toast('打包失败：' + e.message);
+    } finally { btn.disabled = false; btn.textContent = '批量导出并打包 ZIP'; }
+  };
+
+  if (window.desktop) {
+    $('desktopCachePill').style.display = 'inline-flex';
+    $('desktopFolderBtn').style.display = 'block';
+    $('desktopExportBtn').style.display = 'block';
+    $('desktopCachePill').onclick = () => window.desktop.openCacheDir();
+    $('desktopFolderBtn').onclick = () => $('folderInput').click();
+    $('folderInput').onchange = () => { addFiles($('folderInput').files); $('folderInput').value = ''; };
+    window.desktop.onOpenFiles(paths => addDesktopPaths(paths));
+    $('desktopExportBtn').onclick = async () => {
+      if (!state.items.length) return;
+      const dir = await window.desktop.chooseExportDir();
+      if (!dir) return;
+      const btn = $('desktopExportBtn');
+      btn.disabled = true;
+      try {
+        await ensureAllProcessed();
+        const fmt = $('format').value, q = Number($('quality').value) / 100;
+        const list = state.mode === 'layout' ? [state.items[0]] : state.items;
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+          const it = list[i];
+          if (state.mode !== 'layout' && !it.baseAlpha) await processItem(it);
+          btn.textContent = '正在导出 ' + (i + 1) + '/' + list.length;
+          const blob = await exportBlob(it, fmt, q);
+          out.push({ name: baseName(it.name) + '_bg.' + extOf(fmt), data: new Uint8Array(await blob.arrayBuffer()) });
+        }
+        const count = await window.desktop.saveFiles(dir, out);
+        toast('已导出 ' + count + ' 张到所选文件夹');
+      } catch (e) { console.error(e); toast('导出失败：' + e.message); }
+      finally { btn.disabled = false; btn.textContent = '导出到指定文件夹…'; }
+    };
+  }
+
+  $('viewSeg').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    setView(b.dataset.view);
+  };
+  const batchDrop = $('batchDrop'), batchFi = $('batchFileInput');
+  batchDrop.onclick = () => batchFi.click();
+  batchDrop.ondragover = e => { e.preventDefault(); batchDrop.classList.add('over'); };
+  batchDrop.ondragleave = () => batchDrop.classList.remove('over');
+  batchDrop.ondrop = e => { e.preventDefault(); batchDrop.classList.remove('over'); addFiles(e.dataTransfer.files); };
+  batchFi.onchange = () => { addFiles(batchFi.files); batchFi.value = ''; };
+  $('autoBatchChk').onchange = () => { state.autoBatch = $('autoBatchChk').checked; updateBatchUI(); };
+  $('batchEngineSeg').onclick = async e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.engine === state.engine) return;
+    setEngine(b.dataset.engine);
+    if (state.engine === 'ai' && !state.model) await ensureModel();
+    for (const it of state.items) { it.baseAlpha = null; it.finalAlpha = null; it.status = '待抠图'; }
+    renderQueue(); updateBatchUI(); renderBatchGrid();
+    if (state.autoBatch) await runBatchMatte({ force: true });
+  };
+  $('batchStartBtn').onclick = () => runBatchMatte({ force: !batchStats().pending && !batchStats().failed });
+  $('batchPauseBtn').onclick = () => { batch.paused = !batch.paused; updateBatchUI(); };
+  $('batchRetryBtn').onclick = () => runBatchMatte({ onlyFailed: true });
+  $('batchZipBtn').onclick = () => $('zipBtn').click();
+  $('batchClearBtn').onclick = () => { batch.gen++; batch.running = false; batch.paused = false; state.items.forEach(i => URL.revokeObjectURL(i.url)); state.items = []; state.activeId = null; renderQueue(); updateBatchUI(); renderBatchGrid(); render(); toast('已清空批量列表'); };
+  $('batchFilter').onchange = renderBatchGrid;
+  $('batchRefreshBtn').onclick = () => { state.items.forEach(i => { i.thumbKey = null; }); renderBatchGrid(); toast('已刷新预览'); };
+  $('batchGrid').onclick = async e => {
+    const btn = e.target.closest('[data-act]'); if (!btn) return;
+    const card = btn.closest('.batch-card'); if (!card) return;
+    const item = state.items.find(i => i.id === card.dataset.id); if (!item) return;
+    const act = btn.dataset.act;
+    if (act === 'edit') {
+      state.activeId = item.id;
+      renderQueue(); setView('single');
+    } else if (act === 'retry') {
+      item.baseAlpha = null; item.finalAlpha = null; item.status = '待抠图';
+      await processItem(item);
+      updateBatchUI(); renderBatchGrid();
+    } else if (act === 'dl') {
+      if (!item.finalAlpha) return;
+      const fmt = $('format').value;
+      const blob = await exportBlob(item, fmt, Number($('quality').value) / 100);
+      triggerDownload(blob, baseName(item.name) + '_bg.' + extOf(fmt));
+    } else if (act === 'del') {
+      batch.gen++;
+      URL.revokeObjectURL(item.url);
+      state.items = state.items.filter(i => i.id !== item.id);
+      if (state.activeId === item.id) state.activeId = state.items[0]?.id || null;
+      renderQueue(); updateBatchUI(); renderBatchGrid(); render();
+    }
+  };
+
+  renderQueue(); render();
+}
+
+async function getThree() {
+  try { return await import('three'); }
+  catch (e) { return await import('https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js'); }
+}
+
+let THREE = null;
+const DEG = Math.PI / 180;
+const clamp3d = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function makeStudioEnvironment(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = new THREE.Scene();
+  env.background = new THREE.Color(0x30343d);
+  const softbox = (w, h, d, color, pos, rot) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color }));
+    m.position.set(...pos);
+    if (rot) m.rotation.set(...rot);
+    env.add(m);
+  };
+  softbox(9, 4, 0.1, 0xffffff, [0, 3.5, -4]);
+  softbox(4, 7, 0.1, 0xe6efff, [-5, 2, 1], [0, Math.PI / 2, 0]);
+  softbox(3, 6, 0.1, 0xffeed8, [5, 2, 1], [0, -Math.PI / 2, 0]);
+  softbox(12, 0.1, 12, 0x6b7280, [0, -3, 0]);
+  const tex = pmrem.fromScene(env, 0.04).texture;
+  pmrem.dispose();
+  return tex;
+}
+
+function makeGradientTexture(top, bottom) {
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 16, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeSweepGeometry() {
+  const profile = [];
+  for (let i = 0; i <= 12; i++) profile.push([8 - i * (10 / 12), 0]);
+  for (let i = 0; i <= 16; i++) {
+    const a = (i / 16) * Math.PI / 2;
+    profile.push([-2 - 3 * Math.sin(a), 3 - 3 * Math.cos(a)]);
+  }
+  profile.push([-5, 10]);
+  const xs = [-14, 14];
+  const pos = [], uv = [], idx = [];
+  for (let j = 0; j < profile.length; j++) {
+    const [z, y] = profile[j];
+    const v = 1 - j / (profile.length - 1);
+    for (let i = 0; i < 2; i++) {
+      pos.push(xs[i], y, z);
+      uv.push(i, v);
+    }
+    if (j > 0) {
+      const a = (j - 1) * 2, b = a + 1, c = j * 2, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeSilhouetteTexture(cutout, lightAngle, blurPx) {
+  const sil = document.createElement('canvas');
+  sil.width = cutout.width; sil.height = cutout.height;
+  const sctx = sil.getContext('2d');
+  sctx.drawImage(cutout, 0, 0);
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = '#000000';
+  sctx.fillRect(0, 0, sil.width, sil.height);
+
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.save();
+  ctx.filter = 'blur(' + Math.round(blurPx) + 'px)';
+  ctx.translate(256, 256);
+  ctx.rotate(lightAngle * DEG * 0.35);
+  ctx.scale(1, 0.52);
+  const s = Math.min(430 / sil.width, 430 / sil.height);
+  ctx.drawImage(sil, -sil.width * s / 2, -sil.height * s / 2, sil.width * s, sil.height * s);
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+async function createStage3D() {
+  THREE = await getThree();
+  const renderer = new THREE.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: true
+  });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.setClearColor(0x000000, 0);
+
+  const scene = new THREE.Scene();
+  scene.environment = makeStudioEnvironment(renderer);
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+
+  const ambient = new THREE.AmbientLight(0xffffff, 0.9);
+  scene.add(ambient);
+  const key = new THREE.DirectionalLight(0xfff8f0, 1.4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 4;
+  key.shadow.camera.left = -6;
+  key.shadow.camera.right = 6;
+  key.shadow.camera.top = 6;
+  key.shadow.camera.bottom = -6;
+  key.shadow.camera.near = 0.5;
+  key.shadow.camera.far = 25;
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.02;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xdbeafe, 0.5);
+  rim.position.set(-4, 4, -3);
+  scene.add(rim);
+
+  const sweepMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.94, metalness: 0, side: THREE.DoubleSide
+  });
+  const sweep = new THREE.Mesh(makeSweepGeometry(), sweepMat);
+  sweep.position.y = -0.02;
+  sweep.receiveShadow = true;
+  scene.add(sweep);
+
+  const content = new THREE.Group();
+  scene.add(content);
+
+  let pedestalMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.88, metalness: 0.02 });
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.28, 72), pedestalMat);
+  pedestal.castShadow = true;
+  pedestal.receiveShadow = true;
+  content.add(pedestal);
+
+  const silMat = new THREE.MeshBasicMaterial({
+    transparent: true, depthWrite: false, opacity: 0.28
+  });
+  const silShadow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), silMat);
+  silShadow.rotation.x = -Math.PI / 2;
+  content.add(silShadow);
+  let silTex = null;
+
+  const photoGroup = new THREE.Group();
+  content.add(photoGroup);
+  let photoTex = null;
+  let photoLayers = [];
+  let photoAspect = 1;
+  let photoHeight = 2;
+
+  const modelGroup = new THREE.Group();
+  modelGroup.visible = false;
+  content.add(modelGroup);
+  let sourceMode = 'photo';
+
+  let currentStyle = '', currentMaterial = '', currentPedestalColor = '';
+  let azimuth = 0, elevation = 16, zoom = 1;
+  const DEG90 = Math.PI / 2;
+
+  function setPedestalMaterial(preset, color) {
+    pedestalMat.dispose();
+    const c = new THREE.Color(color);
+    if (preset === 'acrylic') {
+      pedestalMat = new THREE.MeshPhysicalMaterial({
+        color: c, roughness: 0.14, metalness: 0, transmission: 0.55,
+        thickness: 0.6, ior: 1.45, transparent: true, opacity: 0.9, clearcoat: 0.9
+      });
+    } else if (preset === 'metal') {
+      pedestalMat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.24, metalness: 0.86 });
+    } else if (preset === 'satin') {
+      pedestalMat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.34, metalness: 0.12 });
+    } else {
+      pedestalMat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.88, metalness: 0.02 });
+    }
+    pedestal.material = pedestalMat;
+  }
+
+  function rebuildPedestal(style, width, height) {
+    if (style === currentStyle) return;
+    currentStyle = style;
+    pedestal.geometry.dispose();
+    if (style === 'box') pedestal.geometry = new THREE.BoxGeometry(width, height, width * 0.78);
+    else if (style === 'disc') pedestal.geometry = new THREE.CylinderGeometry(width / 2, width / 2 * 0.98, 0.06, 72);
+    else pedestal.geometry = new THREE.CylinderGeometry(width / 2, width / 2 * 0.96, height, 72);
+    pedestal.visible = style !== 'none';
+  }
+
+  function buildPhotoLayers(cutout, thickness) {
+    for (const l of photoLayers) {
+      l.geometry.dispose(); l.material.dispose();
+      photoGroup.remove(l);
+    }
+    photoLayers = [];
+    if (photoTex) photoTex.dispose();
+    photoTex = new THREE.CanvasTexture(cutout);
+    photoTex.colorSpace = THREE.SRGBColorSpace;
+    photoTex.minFilter = THREE.LinearFilter;
+    photoAspect = cutout.width / Math.max(1, cutout.height);
+    photoHeight = 2.0;
+
+    const count = clamp3d(Math.round(thickness * 70), 1, 22);
+    const geo = new THREE.PlaneGeometry(photoHeight * photoAspect, photoHeight);
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 1 : i / (count - 1);
+      const shade = 0.7 + 0.3 * t;
+      const mat = new THREE.MeshBasicMaterial({
+        map: photoTex,
+        color: new THREE.Color(shade, shade, shade),
+        transparent: true,
+        alphaTest: 0.04,
+        side: THREE.DoubleSide,
+        depthWrite: i === count - 1
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.z = (t - 0.5) * thickness;
+      mesh.castShadow = i === count - 1;
+      photoGroup.add(mesh);
+      photoLayers.push(mesh);
+    }
+  }
+
+  function applyLightPreset(preset, angle, strength) {
+    const a = angle * DEG;
+    const s = strength;
+    key.position.set(Math.sin(a) * 6, 7.5, Math.cos(a) * 6);
+    if (preset === 'side') {
+      key.color.set(0xfff3e0); key.intensity = s * 1.35;
+      ambient.intensity = 0.55; rim.color.set(0xc7d2fe); rim.intensity = 0.7;
+      rim.position.set(-5, 3, -2);
+    } else if (preset === 'warm') {
+      key.color.set(0xffd9a8); key.intensity = s * 1.15;
+      ambient.intensity = 0.85; rim.color.set(0xffe8cc); rim.intensity = 0.55;
+      rim.position.set(-4, 4, 2);
+    } else if (preset === 'tech') {
+      key.color.set(0xe0f2fe); key.intensity = s * 1.1;
+      ambient.intensity = 0.72; rim.color.set(0x60a5fa); rim.intensity = 1.05;
+      rim.position.set(-5, 4, -4);
+    } else {
+      key.color.set(0xfff8f0); key.intensity = s;
+      ambient.intensity = 0.9 + s * 0.08; rim.color.set(0xdbeafe); rim.intensity = 0.45;
+      rim.position.set(-4, 4, -3);
+    }
+  }
+
+  function applyBackground(bgMode, color, gradA, gradB) {
+    if (bgMode === 'transparent') {
+      sweep.visible = false;
+      return;
+    }
+    sweep.visible = true;
+    if (sweepMat.map) sweepMat.map.dispose();
+    if (bgMode === 'gradient') {
+      sweepMat.map = makeGradientTexture(gradB, gradA);
+      sweepMat.color.set(0xffffff);
+    } else {
+      sweepMat.map = null;
+      sweepMat.color.set(color);
+    }
+    sweepMat.needsUpdate = true;
+  }
+
+  function render(cutout, o) {
+    const w = Math.max(64, Math.round(o.width));
+    const h = Math.max(64, Math.round(o.height));
+    const style = o.pedestal || 'cylinder';
+    const pw = o.pedestalWidth, ph = o.pedestalHeight;
+    const matPreset = o.pedestalMaterial || 'matte';
+    const matColor = o.pedestalColor || '#e5e7eb';
+    if (matPreset !== currentMaterial || matColor !== currentPedestalColor) {
+      setPedestalMaterial(matPreset, matColor);
+      currentMaterial = matPreset;
+      currentPedestalColor = matColor;
+    }
+    rebuildPedestal(style, pw, ph);
+    const topY = style === 'none' ? 0 : (style === 'disc' ? 0.06 : ph);
+    const baseY = style === 'none' ? 0 : -topY;
+    pedestal.position.set(0, baseY + topY / 2, 0);
+
+    applyBackground(o.bgMode, o.bgColor, o.gradA, o.gradB);
+    applyLightPreset(o.lightPreset, o.lightAngle, o.lightStrength);
+
+    sourceMode = o.sourceMode === 'model' && modelGroup.children.length ? 'model' : 'photo';
+    photoGroup.visible = sourceMode === 'photo';
+    modelGroup.visible = sourceMode === 'model';
+
+    if (sourceMode === 'photo' && cutout) {
+      buildPhotoLayers(cutout, o.thickness || 0);
+      const scale = o.productScale || 1;
+      photoGroup.scale.setScalar(scale);
+      photoGroup.position.set(0, topY + (photoHeight * scale) / 2 + 0.02 + (o.offsetY || 0), 0);
+      photoGroup.rotation.set((o.tiltX || 0) * DEG, (o.tiltY || 0) * DEG, 0);
+
+      if (silTex) silTex.dispose();
+      silTex = makeSilhouetteTexture(cutout, o.lightAngle || 0, 14 + (o.shadowStrength || 0.35) * 22);
+      silMat.map = silTex;
+      silMat.opacity = (o.shadowStrength || 0.35) * 0.9;
+      silMat.needsUpdate = true;
+      const sw = photoHeight * photoAspect * scale * 1.15;
+      const sh = 1.5 * scale;
+      silShadow.scale.set(sw / 2, sh / 2, 1);
+      const la = (o.lightAngle || 0) * DEG;
+      silShadow.position.set(-Math.sin(la) * sw * 0.22, topY + 0.005, Math.cos(la) * sh * 0.16);
+      silShadow.visible = (o.shadowStrength || 0.35) > 0.01;
+    }
+    modelGroup.position.y = topY + 0.01 + (o.offsetY || 0);
+
+    const box = new THREE.Box3().setFromObject(content);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const elev = elevation * DEG, az = azimuth * DEG;
+    const vFov = camera.fov * DEG;
+    const aspect = w / h;
+    let dist = Math.max(
+      (size.y * 0.5) / Math.tan(vFov / 2),
+      (size.x * 0.5) / (Math.tan(vFov / 2) * aspect)
+    ) * 1.38 + size.z * 0.5;
+    dist = Math.max(3.2, dist) * clamp3d(zoom, 0.6, 1.8);
+    camera.aspect = aspect;
+    camera.position.set(
+      center.x + dist * Math.cos(elev) * Math.sin(az),
+      center.y + dist * Math.sin(elev),
+      center.z + dist * Math.cos(elev) * Math.cos(az)
+    );
+    camera.lookAt(center);
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(w, h, false);
+    renderer.render(scene, camera);
+    return renderer.domElement;
+  }
+
+  function orbitBy(dx, dy, isModel) {
+    const azLimit = isModel ? 180 : 48;
+    azimuth = clamp3d(azimuth - dx * 0.35, -azLimit, azLimit);
+    elevation = clamp3d(elevation + dy * 0.25, 2, 52);
+    return { azimuth, elevation };
+  }
+
+  function setView(az, el) {
+    azimuth = az;
+    elevation = clamp3d(el, 2, 52);
+  }
+
+  function setZoom(z) { zoom = clamp3d(z, 0.6, 1.8); }
+  function getView() { return { azimuth, elevation, zoom }; }
+
+  async function loadGLB(fileOrUrl) {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const loader = new GLTFLoader();
+    const url = typeof fileOrUrl === 'string' ? fileOrUrl : URL.createObjectURL(fileOrUrl);
+    const gltf = await loader.loadAsync(url);
+    if (typeof fileOrUrl !== 'string') URL.revokeObjectURL(url);
+    while (modelGroup.children.length) modelGroup.remove(modelGroup.children[0]);
+    const root = gltf.scene;
+    const box = new THREE.Box3().setFromObject(root);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const scale = 2.0 / Math.max(0.001, size.x, size.y, size.z);
+    root.scale.setScalar(scale);
+    root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+    root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    modelGroup.add(root);
+    sourceMode = 'model';
+    return modelGroup;
+  }
+
+  function dispose() {
+    if (photoTex) photoTex.dispose();
+    if (silTex) silTex.dispose();
+    if (sweepMat.map) sweepMat.map.dispose();
+    renderer.dispose();
+  }
+
+  return { render, orbitBy, setView, setZoom, getView, loadGLB, dispose };
+}
+
+async function getLeafer() {
+  try { return await import('leafer-editor'); }
+  catch (e) {
+    const bundled = await import('https://esm.sh/leafer-editor@2.3.5?bundle');
+    return bundled;
+  }
+}
+
+async function createLayoutEditor(container, opts) {
+  const L = await getLeafer();
+  const { App, Rect, Image, Text } = L;
+  const app = new App({
+    view: container,
+    width: opts.width,
+    height: opts.height,
+    editor: {}
+  });
+  const bg = new Rect({
+    x: 0, y: 0, width: opts.width, height: opts.height,
+    fill: '#ffffff', locked: true, editable: false
+  });
+  app.tree.add(bg);
+
+  let selectCallback = () => {};
+  app.editor.on('editor.select', e => selectCallback(e.editor.list || []));
+
+  function setSize(w, h) {
+    bg.width = w;
+    bg.height = h;
+    try { app.resize({ width: w, height: h }); }
+    catch (e) { try { app.resize(w, h); } catch (e2) { /* keep content bounds */ } }
+  }
+
+  function setBackground(mode, color, gradA, gradB, angle) {
+    if (mode === 'transparent') bg.fill = null;
+    else if (mode === 'gradient') {
+      bg.fill = {
+        type: 'linear',
+        stops: [{ offset: 0, color: gradA }, { offset: 1, color: gradB }],
+        rotation: angle || 135
+      };
+    } else bg.fill = color || '#ffffff';
+  }
+
+  function addImage(url, name, fitRatio = 0.62) {
+    const W = bg.width, H = bg.height;
+    const scale = Math.min((W * fitRatio), (H * fitRatio));
+    const img = new Image({
+      url,
+      x: (W - scale) / 2,
+      y: (H - scale) / 2,
+      width: scale,
+      height: scale,
+      editable: true,
+      draggable: true
+    });
+    img.__label = name || '图片';
+    img.__kind = 'image';
+    app.tree.add(img);
+    app.editor.select(img);
+    return img;
+  }
+
+  function addText(text) {
+    const t = new Text({
+      text: text || '输入卖点文案',
+      x: bg.width * 0.1,
+      y: bg.height * 0.82,
+      fontSize: Math.round(Math.min(bg.width, bg.height) * 0.06),
+      fontWeight: 'bold',
+      fill: '#1f2329',
+      editable: true,
+      draggable: true
+    });
+    t.__label = '文案';
+    t.__kind = 'text';
+    app.tree.add(t);
+    app.editor.select(t);
+    return t;
+  }
+
+  function clearLayers() {
+    const list = app.tree.children.filter(c => c !== bg);
+    for (const el of list) el.remove();
+    app.editor.cancel();
+  }
+
+  function getSelected() {
+    return (app.editor.list || [])[0] || null;
+  }
+
+  function updateSelected(props) {
+    for (const el of (app.editor.list || [])) {
+      for (const [k, v] of Object.entries(props)) {
+        try { el[k] = v; } catch (e) { /* ignore unsupported prop */ }
+      }
+    }
+  }
+
+  function deleteSelected() {
+    const list = [...(app.editor.list || [])];
+    for (const el of list) el.remove();
+    app.editor.cancel();
+  }
+
+  function onSelectChange(fn) { selectCallback = fn; }
+
+  async function exportBlob(format, quality = 0.92) {
+    const type = format === 'image/jpeg' ? 'jpg' : format === 'image/webp' ? 'webp' : 'png';
+    let res;
+    try { res = await app.tree.export(type, { blob: true, quality, pixelRatio: 1 }); }
+    catch (e) { res = await app.tree.export(type, { blob: true }); }
+    const blob = res?.data instanceof Blob ? res.data : (res instanceof Blob ? res : null);
+    if (blob) return blob;
+    const base64 = typeof res?.data === 'string' ? res.data : (typeof res === 'string' ? res : null);
+    if (base64) {
+      const r = await fetch(base64.startsWith('data:') ? base64 : 'data:image/png;base64,' + base64);
+      return r.blob();
+    }
+    throw new Error('Leafer 导出未返回图片数据');
+  }
+
+  return {
+    app, L, bg,
+    setSize, setBackground, addImage, addText, clearLayers,
+    getSelected, updateSelected, deleteSelected, onSelectChange, exportBlob
+  };
+}
+
+try { init(); } catch (e) { console.error(e); toast('界面初始化失败：' + (e.message || e)); }
+</script>
+</body>
+</html>
