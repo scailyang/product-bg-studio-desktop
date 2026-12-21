@@ -4,6 +4,20 @@
 
 > 提供两种形态：**零门槛纯网页版**（单文件 HTML，打开即用）与 **macOS Electron 桌面版**（本地模型缓存、原生文件能力、可打包 `.app` / `.dmg`）。
 
+## 界面预览
+
+**单张精修 · 2D 平面**：AI 抠图后换底色、设尺寸与边缘微调，右侧参数实时生效。
+
+![单张精修 2D 平面](screenshots/2d-editor.jpg)
+
+**3D 影棚**：渐变背景、立体厚度与按商品轮廓生成的真实阴影，可拖拽旋转视角。
+
+![3D 影棚](screenshots/3d-studio.jpg)
+
+**批量处理**：上传后自动依次抠图，任务列表展示缩略图、耗时与状态，并支持筛选、重试与打包导出。
+
+![批量处理视图](screenshots/batch-processing.jpg)
+
 ## 功能特性
 
 ### 智能抠图
@@ -82,6 +96,7 @@ npm run dist:mac
 .
 ├── README.md                       # 本文件
 ├── 启动商品图换背景.command          # macOS 双击启动本地网页版
+├── screenshots/                    # README 界面截图
 ├── product-bg-studio.html          # 纯网页版单文件应用（引擎已内联）
 ├── stage3d.js                      # three.js 3D 影棚模块源码
 ├── layout.js                       # LeaferJS 自由排版模块源码
