@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "本地 AI 商品图抠图、换底色、改尺寸与批量导出工具",
   "main": "main.js",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "scripts": {
     "start": "electron .",
     "pack:mac": "electron-builder --mac --dir",
